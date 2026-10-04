@@ -15,6 +15,8 @@ log = logging.getLogger(__name__)
 
 HANDS = ("SD", "TT", "HH", "CY")          # 需要用手演奏的鼓件（BD 用脚）
 HAND_PRIORITY = {"SD": 3, "CY": 2, "HH": 1, "TT": 0}   # 置信度相近时的保留优先级
+# 同一下击打常被同时判成的两类（音色相近）；同格出现时只可能是其中一个
+CONFUSABLE = {"HH": "CY", "CY": "HH", "SD": "TT", "TT": "SD"}
 
 
 @dataclass
@@ -81,6 +83,50 @@ def cymbal_conflict(notes, ctx):
     return [n for n in notes if id(n) not in drop]
 
 
+def drum_conflict(notes, ctx):
+    """军鼓与嗵鼓同格时只保留一个，默认保留军鼓；仅当军鼓在前后小节同位置从未出现、而嗵鼓出现 ≥2 次时保留嗵鼓。
+
+    同一下击打常被同时判成两类：test 中军鼓格多出的嗵鼓约 28 个（军鼓是稳定的反拍），
+    test2 第 75、78 小节则是嗵鼓节奏型中冒出孤立的军鼓。偏向军鼓是因为它远比嗵鼓可靠（test F 0.997 vs 0.38）；
+    "票数多者胜"的初版在 test 上误删了 5 个真军鼓。
+    """
+    spb = ctx.spb
+    present = {(n.slot, n.cls) for n in notes}
+    bars = {n.slot // spb for n in notes}
+    drop = set()
+    for slot, s in _by_slot(notes).items():
+        if "SD" in s and "TT" in s:
+            votes = {c: _neighbor_votes(present, bars, slot // spb, slot % spb, c, spb)[0] for c in ("SD", "TT")}
+            keep_tt = votes["SD"] == 0 and votes["TT"] >= 2
+            drop.add(id(s["SD"] if keep_tt else s["TT"]))
+    return [n for n in notes if id(n) not in drop]
+
+
+HH_STICKING_MIN_BPM = 100
+
+
+def hh_sticking(notes, ctx):
+    """双手 16 分踩镲时，军鼓格不放踩镲：演奏可行性优先于听感。
+
+    踩镲占用 e、a 位置（≥3 处）说明是双手交替；此时打军鼓的那只手离开了踩镲，该格踩镲空出。
+    速度低于 HH_STICKING_MIN_BPM 时单手 16 分也常见，不处理；8 分踩镲（单手）小节不受影响。
+    test 参考谱：双手 16 分小节的军鼓格 108 处全无踩镲；转写在这些位置的踩镲置信度（中位 0.61）
+    与其他位置（0.62）无差别，无法靠置信度区分，只能按演奏法判断。
+    """
+    if ctx.grid.bpm < HH_STICKING_MIN_BPM:
+        return notes
+    spb = ctx.spb
+    hh_ea = defaultdict(int)                      # 小节 → 踩镲占用 e/a 位置的数量
+    for n in notes:
+        if n.cls == "HH" and n.slot % 2 == 1:
+            hh_ea[n.slot // spb] += 1
+    drop = set()
+    for s in _by_slot(notes).values():
+        if "HH" in s and "SD" in s and hh_ea[s["HH"].slot // spb] >= 3:
+            drop.add(id(s["HH"]))
+    return [n for n in notes if id(n) not in drop]
+
+
 def two_hands(notes, ctx):
     """同一格最多两个手部音符：多出的按置信度从低到高删除（置信度相近时按 SD > CY > HH > TT 保留）。"""
     drop = set()
@@ -92,14 +138,32 @@ def two_hands(notes, ctx):
     return [n for n in notes if id(n) not in drop]
 
 
-# ---------- 节奏型一致性：以前后各 2 小节的同一位置为参照 ----------
+# ---------- 节奏型一致性：以前后各 2 小节中"打法相似"的小节同一位置为参照 ----------
 SPAN = 2
+MIN_SIMILARITY = 0.5   # 两小节音符集合的 Jaccard 相似度；低于此值（如加花小节）不参与投票
+
+
+def _bar_content(present, bar, spb):
+    return {(s % spb, c) for s, c in present if s // spb == bar}
 
 
 def _neighbor_votes(present, bars_with_notes, bar, pos, cls, spb):
-    """前后 SPAN 小节（只算有音符的小节）中，同一位置同一鼓件出现的次数，以及参与比较的小节数。"""
-    nbs = [bar + d for d in range(-SPAN, SPAN + 1) if d and (bar + d) in bars_with_notes]
-    return sum(((nb * spb + pos), cls) in present for nb in nbs), len(nbs)
+    """前后 SPAN 个相似小节中，同一位置同一鼓件出现的次数，以及参与比较的小节数。
+
+    只用相似小节：test2 第 78 小节曾因后面的加花小节恰好在同位置有军鼓而判错。
+    """
+    mine = _bar_content(present, bar, spb) - {(pos, cls)}
+    votes = total = 0
+    for d in range(-SPAN, SPAN + 1):
+        nb = bar + d
+        if not d or nb not in bars_with_notes:
+            continue
+        other = _bar_content(present, nb, spb) - {(pos, cls)}
+        if len(mine & other) / max(1, len(mine | other)) < MIN_SIMILARITY:
+            continue
+        total += 1
+        votes += ((nb * spb + pos), cls) in present
+    return votes, total
 
 
 def pattern_fill(notes, ctx, classes=("CY",), ratio=0.5, need=3):
@@ -116,7 +180,8 @@ def pattern_fill(notes, ctx, classes=("CY",), ratio=0.5, need=3):
         for pos in range(spb):
             slot = bar * spb + pos
             for cls in classes:
-                if (slot, cls) in present:
+                # 已有本类或易混的另一类时不补：否则会重新制造刚被清掉的冲突（test2 第 66、67、112 小节踩过）
+                if (slot, cls) in present or (slot, CONFUSABLE[cls]) in present:
                     continue
                 votes, total = _neighbor_votes(present, bars, bar, pos, cls, spb)
                 if total >= need and votes >= need:
@@ -144,8 +209,9 @@ def pattern_prune(notes, ctx, margin=0.1):
     return keep
 
 
-RULE_FUNCS = {"kick_bleed": kick_bleed, "cymbal_conflict": cymbal_conflict, "two_hands": two_hands,
-              "pattern_fill": pattern_fill, "pattern_prune": pattern_prune}
-# 默认启用的规则及执行顺序：先清冲突，再按节奏型补音/删音，最后做可演奏性兜底（补进来的音也要受两只手的约束）
+RULE_FUNCS = {"kick_bleed": kick_bleed, "cymbal_conflict": cymbal_conflict, "drum_conflict": drum_conflict,
+              "pattern_fill": pattern_fill, "pattern_prune": pattern_prune, "hh_sticking": hh_sticking,
+              "two_hands": two_hands}
+# 默认启用的规则及执行顺序：先清同格冲突，再按节奏型补音/删音，最后做演奏法与可演奏性兜底
 # kick_bleed 默认停用，原因见其说明
-RULES = ["cymbal_conflict", "pattern_fill", "pattern_prune", "two_hands"]
+RULES = ["cymbal_conflict", "drum_conflict", "pattern_fill", "pattern_prune", "hh_sticking", "two_hands"]

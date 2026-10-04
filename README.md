@@ -38,7 +38,8 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\musescore_check.py output\�
                      │
               [score] 16 分量化
                      │
-              [postprocess] 镲片冲突二选一、按节奏型补吊镲/删孤立弱音、每格最多两个手部音符
+              [postprocess] 易混同格二选一（踩镲/吊镲、军鼓/嗵鼓）、按节奏型补吊镲/删孤立弱音、
+                            双手 16 分踩镲时军鼓格去踩镲、每格最多两个手部音符
                      │
               [midi] → drums.mid
 ```
@@ -69,4 +70,4 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\evaluate.py 参考谱.mscz 
 
 - 假设全曲恒速、4/4；第 1 拍与第 3 拍的区分不可靠（程序会给出提示）
 - 不区分开/闭镲、嗵鼓音高、crash/ride（CY 合并了 crash 与 ride）
-- 嗵鼓误报较多；军鼓格常多出踩镲（见 log.md 后处理一节）
+- 嗵鼓误报较多；踩镲有零散漏/多；脚踩闭镲记为手打踩镲（见 log.md）
