@@ -8,5 +8,6 @@
 | `m2_spike.py` | 对 mix / stem / mix+3stem 三种输入转写，生成试听 WAV、粗略鼓谱 | M2 |
 | `m2_eval.py` | 用 MuseScore 导出的参考谱给多种方案打分（对齐、逐类 F 值、逐小节定位） | M2 |
 | `re2_grid.py` | 测速 + 强拍 + 量化的最小原型，三版本共用网格，MuseScore 自检 | test2re2 |
+| `post_ablation.py` | 后处理规则逐条消融（单开、全开、全开去一条），用参考谱打分 | 后处理层 |
 
 运行方式（项目目录下）：`python spikes/<脚本> ...`，参数见各脚本开头说明。

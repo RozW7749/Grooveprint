@@ -18,10 +18,21 @@ STEM_GAIN = 3.0
 CLASSES = ("BD", "SD", "TT", "HH", "CY")   # ADTOF 输出顺序；CY 含 crash 与 ride
 
 
+THRESHOLD = dict(zip(CLASSES, FRAME_RNN_THRESHOLDS))   # 各类的判定门槛
+
+
 @dataclass
 class DrumHits:
     times: dict      # 类别 → 击点时间数组（秒）
     strength: dict   # 类别 → 击点处的模型置信度数组（0~1，写 MIDI 时用作力度）
+    act: np.ndarray  # 模型逐帧激活（帧数 × 类别数，FPS 帧/秒），后处理补音时查亚阈值反应
+
+    def activation_near(self, cls: str, t: float, window: float = 0.03) -> float:
+        """t 秒附近 ±window 内该类的最大激活。"""
+        i = CLASSES.index(cls)
+        lo, hi = int(round((t - window) * FPS)), int(round((t + window) * FPS)) + 1
+        seg = self.act[max(0, lo):max(0, hi), i]
+        return float(seg.max()) if len(seg) else 0.0
 
 
 def build_input(mix: np.ndarray, drums: np.ndarray) -> np.ndarray:
@@ -52,4 +63,4 @@ def transcribe(model, audio: np.ndarray, device: str) -> DrumHits:
         frames = np.clip(np.round(t * FPS).astype(int), 0, len(act) - 1)
         times[name] = t
         strength[name] = act[frames, i] if len(t) else np.array([])
-    return DrumHits(times, strength)
+    return DrumHits(times, strength, act)

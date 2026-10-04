@@ -1,6 +1,6 @@
 """命令行入口：python -m drumscribe 歌曲.mp3 [-o 输出目录]
 
-流程：分轨（drums.wav）→ 转写（混音+3×鼓轨）→ 测速与小节网格 → 量化写 MIDI（drums.mid）
+流程：分轨（drums.wav）→ 转写（混音+3×鼓轨）→ 测速与小节网格 → 量化 → 后处理 → 写 MIDI（drums.mid）
 """
 import argparse
 import logging
@@ -13,6 +13,8 @@ import torch
 from .audio import load_audio, save_wav
 from .grid import build_grid
 from .midi import write_drum_midi
+from .postprocess import postprocess
+from .score import quantize
 from .separate import load_separator, separate_drums
 from .transcribe import SAMPLERATE, build_input, load_transcriber, transcribe
 
@@ -22,6 +24,7 @@ def main(argv=None):
     parser.add_argument("input", type=Path, help="输入音频（MP3 或 WAV）")
     parser.add_argument("-o", "--out", type=Path, default=Path("output"), help="输出目录（默认 ./output）")
     parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有 drums.wav 时跳过分轨")
+    parser.add_argument("--no-post", action="store_true", help="跳过后处理（用于对比）")
     parser.add_argument("--cpu", action="store_true", help="强制使用 CPU")
     args = parser.parse_args(argv)
 
@@ -65,11 +68,15 @@ def main(argv=None):
     grid = build_grid(hits.times, len(audio) / SAMPLERATE)
     log.info(f"  {grid.bpm:.2f} BPM，{grid.beats_per_bar}/4，第 1 小节起点 = 音频 {grid.bar_start:+.3f} 秒")
 
-    # 4. 写 MIDI
+    # 4. 量化、后处理、写 MIDI
+    notes, stats = quantize(hits, grid)
+    log.info(f"[4/4] 量化：{len(notes)} 个音符（偏移 中位 {stats['dev_median_ms']:.1f} ms / "
+             f"95 分位 {stats['dev_p95_ms']:.1f} ms）")
+    if not args.no_post:
+        notes = postprocess(notes, hits, grid)
     midi_path = song_dir / "drums.mid"
-    stats = write_drum_midi(hits, grid, midi_path)
-    log.info(f"[4/4] 写 MIDI：{midi_path}（{stats['bars']} 小节；量化偏移 中位 "
-             f"{stats['dev_median_ms']:.1f} ms / 95 分位 {stats['dev_p95_ms']:.1f} ms）")
+    bars = write_drum_midi(notes, grid, midi_path)
+    log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")
     log.info(f"完成，用时 {time.time() - t0:.1f} 秒")
 
 
