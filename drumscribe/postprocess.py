@@ -84,21 +84,28 @@ def cymbal_conflict(notes, ctx):
 
 
 def drum_conflict(notes, ctx):
-    """军鼓与嗵鼓同格时只保留一个，默认保留军鼓；仅当军鼓在前后小节同位置从未出现、而嗵鼓出现 ≥2 次时保留嗵鼓。
+    """军鼓与嗵鼓同格时，只在一方明显是"孤立误判"时删掉它，否则两者都保留（双手齐奏完全可演奏）。
 
-    同一下击打常被同时判成两类：test 中军鼓格多出的嗵鼓约 28 个（军鼓是稳定的反拍），
-    test2 第 75、78 小节则是嗵鼓节奏型中冒出孤立的军鼓。偏向军鼓是因为它远比嗵鼓可靠（test F 0.997 vs 0.38）；
-    "票数多者胜"的初版在 test 上误删了 5 个真军鼓。
+    孤立：该鼓件在本小节只出现这一次、且相似小节同位置从未出现；同时另一方在相似小节同位置出现 ≥2 次。
+    针对 test2 第 75、78 小节"嗵鼓节奏型中冒出一个军鼓"。
+    初版一律二选一（留军鼓）过严：误删了 test2 第 122、123 小节真实的军鼓+嗵鼓齐奏（用户指出）。
+    代价：test 中军鼓格的假嗵鼓（31 个）大多成组出现、不满足"孤立"，会保留下来。
     """
     spb = ctx.spb
     present = {(n.slot, n.cls) for n in notes}
     bars = {n.slot // spb for n in notes}
+    per_bar = defaultdict(int)
+    for n in notes:
+        per_bar[(n.slot // spb, n.cls)] += 1
     drop = set()
     for slot, s in _by_slot(notes).items():
         if "SD" in s and "TT" in s:
-            votes = {c: _neighbor_votes(present, bars, slot // spb, slot % spb, c, spb)[0] for c in ("SD", "TT")}
-            keep_tt = votes["SD"] == 0 and votes["TT"] >= 2
-            drop.add(id(s["SD"] if keep_tt else s["TT"]))
+            bar, pos = slot // spb, slot % spb
+            votes = {c: _neighbor_votes(present, bars, bar, pos, c, spb)[0] for c in ("SD", "TT")}
+            isolated = [c for c, other in (("SD", "TT"), ("TT", "SD"))
+                        if per_bar[(bar, c)] == 1 and votes[c] == 0 and votes[other] >= 2]
+            if len(isolated) == 1:
+                drop.add(id(s[isolated[0]]))
     return [n for n in notes if id(n) not in drop]
 
 
