@@ -1,0 +1,59 @@
+# drumscribe
+
+从歌曲音频中分离鼓轨，并转写为可在 MuseScore 中阅读的鼓 MIDI。需求见 [prd.md](prd.md)，开发过程与经验见 [log.md](log.md)。
+
+## 使用
+
+在项目目录下运行：
+
+```
+C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
+```
+
+输出在 `output\歌曲名\`：
+
+| 文件 | 内容 |
+|---|---|
+| `drums.wav` | 鼓分轨 |
+| `drums.mid` | 鼓 MIDI：已测速、已定小节线、16 分量化、GM 鼓映射（channel 10） |
+
+常用选项：`-o 目录` 指定输出目录；`--reuse-stem` 已有 drums.wav 时跳过分轨；`--cpu` 强制用 CPU。
+
+检查 MIDI 在 MuseScore 中的导入结果（速度、小节数），并导出 .mscz：
+
+```
+C:\Users\Think\anaconda3\envs\myenv\python.exe tools\musescore_check.py output\歌曲名\drums.mid --mscz
+```
+
+## 处理流程
+
+```
+歌曲 ──► [separate] Demucs htdemucs ──► drums.wav
+  │                                        │
+  └────────── 原混音 + 3 × 鼓轨 ◄──────────┘
+                     │
+              [transcribe] ADTOF ──► 五件套击点（BD/SD/TT/HH/CY）
+                     │
+              [grid] 击点自相关测速 → 恒速拟合 → 8 种半拍偏移定强拍 → 补齐弱起小节
+                     │
+              [midi] 16 分量化 → drums.mid
+```
+
+## 代码结构
+
+| 路径 | 职责 |
+|---|---|
+| `drumscribe/audio.py` | 音频读写（统一用 ffmpeg 解码） |
+| `drumscribe/separate.py` | 鼓分轨（Demucs） |
+| `drumscribe/transcribe.py` | 鼓转写（ADTOF，混音+3×鼓轨） |
+| `drumscribe/grid.py` | 测速、强拍、小节网格 |
+| `drumscribe/midi.py` | 量化并写 MIDI |
+| `drumscribe/__main__.py` | 命令行入口，串起整个流程 |
+| `tools/` | 辅助检查工具 |
+| `spikes/` | 已归档的实验脚本（M2 及 re2），保留以便复现 log.md 中的结论，不随正式代码维护 |
+
+## 当前局限
+
+- 假设全曲恒速、4/4；第 1 拍与第 3 拍的区分不可靠（程序会给出提示）
+- 不区分开/闭镲、嗵鼓音高、crash/ride（CY 合并了 crash 与 ride）
+- 不做演奏可行性检查（如同一时刻三个手部音符）

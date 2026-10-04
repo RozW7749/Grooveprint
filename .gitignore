@@ -1,0 +1,14 @@
+# 生成结果（体积大，可随时重新生成）
+output/
+
+# 歌曲音频：体积大且有版权，不纳入版本管理
+*.mp3
+*.wav
+*.flac
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 本机 Claude Code 设置
+.claude/settings.local.json

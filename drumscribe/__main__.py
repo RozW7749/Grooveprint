@@ -1,0 +1,77 @@
+"""命令行入口：python -m drumscribe 歌曲.mp3 [-o 输出目录]
+
+流程：分轨（drums.wav）→ 转写（混音+3×鼓轨）→ 测速与小节网格 → 量化写 MIDI（drums.mid）
+"""
+import argparse
+import logging
+import sys
+import time
+from pathlib import Path
+
+import torch
+
+from .audio import load_audio, save_wav
+from .grid import build_grid
+from .midi import write_drum_midi
+from .separate import load_separator, separate_drums
+from .transcribe import SAMPLERATE, build_input, load_transcriber, transcribe
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="drumscribe", description="从歌曲中分离鼓轨并转写为鼓 MIDI")
+    parser.add_argument("input", type=Path, help="输入音频（MP3 或 WAV）")
+    parser.add_argument("-o", "--out", type=Path, default=Path("output"), help="输出目录（默认 ./output）")
+    parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有 drums.wav 时跳过分轨")
+    parser.add_argument("--cpu", action="store_true", help="强制使用 CPU")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    for noisy in ("httpx", "huggingface_hub"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    log = logging.getLogger("drumscribe")
+
+    device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
+    song_dir = args.out / args.input.stem
+    drums_path = song_dir / "drums.wav"
+    log.info(f"输入：{args.input}\n设备：{device}\n输出目录：{song_dir}")
+    t0 = time.time()
+
+    # 1. 分轨
+    if args.reuse_stem and drums_path.exists():
+        log.info(f"[1/4] 复用已有鼓轨：{drums_path}")
+    else:
+        model = load_separator()
+        assert model.samplerate == SAMPLERATE
+        mix_stereo = load_audio(args.input, model.samplerate, model.audio_channels)
+        log.info(f"[1/4] 分轨（时长 {mix_stereo.shape[1] / model.samplerate:.1f} 秒）……")
+        drums = separate_drums(model, mix_stereo, device)
+        save_wav(drums_path, drums, model.samplerate)
+        del model
+        if device == "cuda":
+            torch.cuda.empty_cache()
+
+    # 2. 转写
+    # 混音与鼓轨必须走同一条解码/降为单声道的路径：ffmpeg 的立体声→单声道增益与直接取平均不同，
+    # 混用会悄悄改变"3 倍"的比例（重构时踩过，见 log.md）
+    log.info("[2/4] 转写……")
+    mix_mono = load_audio(args.input, SAMPLERATE, 1)[0]
+    drums_mono = load_audio(drums_path, SAMPLERATE, 1)[0]
+    audio = build_input(mix_mono, drums_mono)
+    hits = transcribe(load_transcriber(device), audio, device)
+    log.info("  击点数：" + "  ".join(f"{k}={len(v)}" for k, v in hits.times.items()))
+
+    # 3. 测速与小节网格
+    log.info("[3/4] 测速与小节网格……")
+    grid = build_grid(hits.times, len(audio) / SAMPLERATE)
+    log.info(f"  {grid.bpm:.2f} BPM，{grid.beats_per_bar}/4，第 1 小节起点 = 音频 {grid.bar_start:+.3f} 秒")
+
+    # 4. 写 MIDI
+    midi_path = song_dir / "drums.mid"
+    stats = write_drum_midi(hits, grid, midi_path)
+    log.info(f"[4/4] 写 MIDI：{midi_path}（{stats['bars']} 小节；量化偏移 中位 "
+             f"{stats['dev_median_ms']:.1f} ms / 95 分位 {stats['dev_p95_ms']:.1f} ms）")
+    log.info(f"完成，用时 {time.time() - t0:.1f} 秒")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
