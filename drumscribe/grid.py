@@ -1,11 +1,14 @@
-"""节拍与小节网格（M3）：以 Beat This! 节拍/强拍模型的拍点为骨架，推出速度、拍号、强拍与弱起。
+"""节拍与小节网格（M3）：以 Beat This! 的强拍为骨架，按"小节"确定速度与变速，拍号全曲统一判断。
 
-为什么换掉"鼓击点自相关"：测试套件上它的速度只对 1/11（合成）、9/23（真实），节奏越规整越容易选成倍速；
-第 1、3 拍也分不清（真实录音强拍命中 21%）。Beat This!（CPJKU，ISMIR 2024，MIT）在同一测试上
-速度 10/12、19/23，强拍 F 0.98 / 0.87。旧方法保留为兜底（模型拍点过少时）。详见 log.md。
+为什么用 Beat This!：测试套件上旧的"鼓击点自相关"速度只对 1/11（合成）、9/23（真实），第 1、3 拍分不清。
+为什么以小节而非拍为单位：模型的强拍很稳定，但"一拍多长"会在段落间跳层级——test3（6/8，小节 1.86 秒）
+里模型的拍时而是 8 分音符（193）、时而四分（97）、时而附点四分（65），按拍判断会被误判成变速。
+所以：小节长度来自强拍间隔；每小节几拍、拍号全曲只判一次（结合鼓的节奏型）；拍点在每小节内均匀生成。
 
-网格用"拍点序列"表示：恒速时拟合成严格等距；变速时保留逐拍时间。
-支持拍号：4/4、3/4、6/8（以 8 分音符为拍，或以附点四分为拍且细分为三连）。
+变速灵敏度刻意调低（用户要求）：常见情况是全曲恒速，或衔接、结尾个别小节有速度变化。
+  - 4 小节滑窗的小节长有 ≥85% 在全曲中位 ±3% 内 → 全曲恒速
+  - 否则分段：只有持续 ≥4 小节、偏离当前段 >3% 才另起一段；结尾段可短于 4 小节（渐慢）
+支持拍号：4/4、3/4、6/8。模型强拍过少时退回旧的鼓击点自相关（仅恒速 4/4）。详见 log.md。
 """
 import logging
 from collections import Counter
@@ -17,15 +20,22 @@ import numpy as np
 log = logging.getLogger(__name__)
 
 CKPT = Path(__file__).resolve().parents[1] / "third_party" / "beat_this" / "final0.ckpt"
-STEADY_TOLERANCE = 0.015      # 各段拍长与整体相差都在 1.5% 内 → 视为恒速
+TEMPO_TOLERANCE = 0.03        # 小节长偏离 ±3% 以内视为同一速度
+STEADY_SHARE = 0.85           # ≥85% 的窗口在容差内 → 全曲恒速
+MIN_SEGMENT_BARS = 4          # 变速段至少持续的小节数（结尾段除外）
 MIN_BPM, MAX_BPM = 60, 240
+MAX_QUARTER_BPM = 200         # 四分音符速度超过此值视为把半小节当成了小节（test2 的 193 仍在范围内）
+QUARTERS_PER_BAR = {"4/4": 4, "3/4": 3, "6/8": 3}
+
+# 拍号 → (每小节拍数, 每拍 16 分格数, (分子, 分母), 每小节 8 分音符数)
+METERS = {"4/4": (4, 4, (4, 4), 8), "3/4": (3, 4, (3, 4), 6), "6/8": (6, 2, (6, 8), 6)}
 
 
 @dataclass
 class Grid:
     beats: np.ndarray          # 拍点时间（秒），beats[0] 为第 1 小节起点；已补齐并向两端延伸
     beats_per_bar: int
-    slots_per_beat: int        # 每拍几个 16 分格：四分音符为拍 = 4，8 分音符为拍 = 2，附点四分为拍 = 6
+    slots_per_beat: int        # 每拍几个 16 分格：四分音符为拍 = 4，8 分音符为拍（6/8）= 2
     meter: tuple               # (分子, 分母)，写 MIDI 用
     steady: bool               # 是否恒速
 
@@ -72,43 +82,48 @@ class Grid:
 
 # ---------------- 入口 ----------------
 def build_grid(mix: np.ndarray, sr: int, times: dict, duration: float, device: str = "cpu") -> Grid:
-    """mix：单声道混音；times：鼓击点（类别 → 秒），用于判断细分（6/8）与确定第 1 小节。"""
+    """mix：单声道混音；times：鼓击点（类别 → 秒），用于判断拍号、精修速度、确定第 1 小节。"""
     beats, downbeats = _beat_this(mix, sr, device)
-    if len(beats) < 8:
-        log.warning("  节拍模型拍点过少，退回鼓击点自相关（仅支持恒速 4/4）")
+    downbeats = _dedupe(downbeats)
+    if len(downbeats) < 4 or len(beats) < 8:
+        log.warning("  节拍模型强拍过少，退回鼓击点自相关（仅支持恒速 4/4）")
         return _fallback(times, duration)
 
-    beats = _regularize(beats)
-    steady, bpm_beat = _steadiness(beats)
-    beats_per_bar = _beats_per_bar(beats, downbeats)
-    beats_per_bar, slots_per_beat, meter = _interpret_meter(beats, beats_per_bar, times)
-    if steady:
-        beats = _fit_steady(beats, 60 / bpm_beat, times, 3 if slots_per_beat == 6 else 2)
-        anchor = None                                 # 恒速：强拍相位取全曲众数
-    else:
-        beats, anchor = _bars_from_downbeats(beats, downbeats, beats_per_bar)
-        anchor = beats[anchor]                        # 变速：以强拍为锚逐小节构建，相位由锚点给出
+    interval = _base_interval(downbeats)
+    meter = _choose_meter(beats, downbeats, interval, times)
+    bpb, spb, sig, eighths = METERS[meter]
+    # 小节长：模型的强拍层级也会跳（Zeppelin、LatinJazz 有段落每半小节甚至每拍报一个强拍）。
+    # 每间隔只有 2 拍的 4/4，或推出的四分音符速度超过 MAX_QUARTER_BPM，都说明间隔只是半小节 → 加倍
+    bar = interval
+    if meter == "4/4" and _beats_per_interval(beats, downbeats, interval) == 2:
+        bar *= 2
+    while 60 * QUARTERS_PER_BAR[meter] / bar > MAX_QUARTER_BPM:
+        bar *= 2
+    downbeats = _consistent_downbeats(downbeats, bar, times)
+    interval = bar
 
-    first = min((v.min() for v in times.values() if len(v)), default=beats[0])
-    # 向前多延伸两小节：弱起时第 1 小节的强拍可能早于音频开头（test 的第 1 小节起于 -0.505 秒），
-    # 下面的保险逻辑还可能再前推一小节
-    period = float(np.median(np.diff(beats)))
-    beats = _extend(beats, min(first, beats[0]) - (2 * beats_per_bar + 1) * period, duration)
-    if anchor is None:
-        phase = _downbeat_phase(beats, downbeats, beats_per_bar)
+    idx = _bar_indices(downbeats, interval)
+    steady = _is_steady(idx, downbeats)
+    segments = None if steady else _tempo_segments(idx, downbeats)
+    if segments is not None and len(segments) == 1:
+        steady = True                 # 只分出一段 = 恒速（短曲窗口少，恒速判断可能不成立，如 Zeppelin 仅 9 个强拍）
+    if steady:
+        starts = _steady_bars(idx, downbeats, times, eighths)
     else:
-        phase = int(np.argmin(np.abs(beats - anchor))) % beats_per_bar
-    # 第 1 小节：第一个击点所在拍之前最近的强拍。留 0.1 拍容差（小于半个 16 分），击点略早于强拍时
-    # 仍量化到第 1 格，不会多出一个空小节；容差过大（曾用 0.3 拍）会把击点量化到第 1 小节之前（负时间）
-    first_idx = int(np.searchsorted(beats, first + 0.1 * period, side="right")) - 1
-    start = phase + ((first_idx - phase) // beats_per_bar) * beats_per_bar
-    grid = Grid(beats[start:], beats_per_bar, slots_per_beat, meter, steady)
-    if round(grid.slot_of(first)) < 0:                # 保险：仍会落到第 1 小节之前时，再前推一小节
-        start -= beats_per_bar
-        grid = Grid(beats[start:], beats_per_bar, slots_per_beat, meter, steady)
+        starts = _segmented_bars(segments, idx)
+
+    first = min((v.min() for v in times.values() if len(v)), default=starts[0])
+    starts = _extend(starts, first - 2 * interval, duration + interval)
+    beats = _beats_from_bars(starts, bpb)
+    # 第 1 小节：第一个击点所在拍之前最近的强拍（0.1 拍容差：略早于强拍的击点仍量化到第 1 格，不多出空小节）
+    beat_len = float(np.median(np.diff(beats)))
+    bar_i = max(int(np.searchsorted(starts, first + 0.1 * beat_len, side="right")) - 1, 0)
+    grid = Grid(beats[bar_i * bpb:], bpb, spb, sig, steady)
+    if bar_i > 0 and round(grid.slot_of(first)) < 0:          # 保险：仍会落到第 1 小节之前时，再前推一小节
+        grid = Grid(beats[(bar_i - 1) * bpb:], bpb, spb, sig, steady)
     tempos = grid.bar_tempos()
-    log.info(f"  节拍模型：{len(beats)} 拍，{meter[0]}/{meter[1]}，"
-             + (f"恒速 {grid.bpm:.2f} BPM" if steady else f"变速 {min(tempos):.1f}~{max(tempos):.1f} BPM"))
+    log.info(f"  节拍模型：{meter}，" + (f"恒速 {grid.bpm:.2f} BPM" if steady else
+                                         f"变速 {min(tempos):.1f}~{max(tempos):.1f} BPM"))
     return grid
 
 
@@ -119,88 +134,222 @@ def _beat_this(mix, sr, device):
     return np.asarray(beats, float), np.asarray(downbeats, float)
 
 
-def _regularize(beats):
-    """补漏拍（间隔约为 n 倍拍长时均分插入）、删多报的拍（间隔 < 0.6 拍长时去掉后一个）。
-
-    拍长取最近 16 个间隔的中位数（跟随变速），但限制在全曲中位拍长的 0.75~1.33 倍内：
-    不加限制时，加花段多报的半拍会把局部拍长拉低，随后正常间隔被当成两拍而插拍，连锁成倍速（A06 150 → 300）。
-    """
-    overall = float(np.median(np.diff(beats)))
-    out = [beats[0]]
-    for t in beats[1:]:
-        recent = np.diff(out[-17:]) if len(out) >= 3 else np.diff(beats[:17])
-        period = float(np.clip(np.median(recent), 0.75 * overall, 1.33 * overall))
-        gap = t - out[-1]
-        if gap < 0.6 * period:
-            continue
-        n = int(round(gap / period))
-        for _ in range(1, n):
-            out.append(out[-1] + gap / n)
-        out.append(t)
+# ---------------- 小节长度与序号 ----------------
+def _dedupe(d):
+    """去掉与前一个强拍距离过近（< 中位间隔的一半）的强拍。"""
+    if len(d) < 2:
+        return d
+    med = np.median(np.diff(d))
+    out = [d[0]]
+    for t in d[1:]:
+        if t - out[-1] >= 0.5 * med:
+            out.append(t)
     return np.array(out)
 
 
-def _steadiness(beats):
-    """在"拍间隔正常"（与中位间隔相差 <20%）的连续段落内各自拟合拍长，按段长加权得整体拍长；
-    各段拍长都在整体 ±STEADY_TOLERANCE 内则视为恒速。返回 (是否恒速, 每分钟拍数)。
+def _base_interval(d):
+    """强拍间隔的基本单位：间隔为 k 倍（漏了强拍）时按 k 折算后取中位数。"""
+    diffs = np.diff(d)
+    base = np.median(diffs)
+    k = np.maximum(1, np.round(diffs / base))
+    return float(np.median(diffs / k))
 
-    演进（spikes/m3_beats.py）：整体按顺序拟合会因漏拍错位；只用中位间隔受 50 帧/秒精度限制；
-    按中位拍长一次分配序号会累积误差；逐拍累加序号遇多报的拍会整体偏移。
+
+def _bar_indices(d, interval):
+    """给每个强拍分配小节序号（逐个累加，漏掉的强拍按整数倍跳过）。"""
+    return np.concatenate([[0], np.cumsum(np.maximum(1, np.round(np.diff(d) / interval)))]).astype(int)
+
+
+def _beats_per_interval(beats, d, interval):
+    """相邻强拍（间隔约为一个单位）之间模型给出的拍数的众数。"""
+    counts = [int(np.sum((beats >= a - 0.03) & (beats < b - 0.03)))
+              for a, b in zip(d[:-1], d[1:]) if abs((b - a) / interval - 1) < 0.2]
+    return Counter(counts).most_common(1)[0][0] if counts else 0
+
+
+def _consistent_downbeats(d, bar, times):
+    """从模型强拍中挑出一条"相邻间隔约为一小节或其整数倍"的链，剔除半小节、错位的强拍。
+
+    间隔在 0.8~1.25 小节内视为下一小节（允许真实变速，如 A10 的 120 → 140，局部小节长随链更新；
+    曾用 0.75~1.33，LatinJazz 中 0.75 小节的错位强拍混入，造出一段假的 146.7 BPM）；
+    更长的间隔须接近整数倍（漏报的强拍）。从前 8 个强拍分别起链，取最长的；一样长时取底鼓更多落在强拍上的。
     """
-    d = np.diff(beats)
-    period = np.median(d)
-    ok = np.abs(d / period - 1) < 0.2
-    periods, weights, start = [], [], None
-    for i, good in enumerate(np.append(ok, False)):
-        if good and start is None:
-            start = i
-        elif not good and start is not None:
-            seg = beats[start:i + 1]
-            if len(seg) >= 4:
-                periods.append(np.polyfit(np.arange(len(seg)), seg, 1)[0])
-                weights.append(len(seg))
-            start = None
-    overall = float(np.average(periods, weights=weights)) if periods else float(period)
-    # 再按 16 拍滑窗检查局部拍长，捕捉突变（如 120 → 140，约一半窗口偏离）。
-    # 允许 10% 的窗口偏离：模型在曲尾、静音段偶有乱拍，test2（严格 193）曾因结尾 4/179 个窗口被误判为变速
-    local = [np.polyfit(np.arange(17), beats[i:i + 17], 1)[0] for i in range(0, len(beats) - 16, 4)]
-    off = sum(abs(p / overall - 1) > STEADY_TOLERANCE for p in local)
-    steady = bool(off <= 0.1 * len(local))
-    return steady, 60 / overall
+    bd = np.asarray(times.get("BD", []))
+    best, best_score = d, (-1, -1)
+    for s in range(min(8, len(d))):
+        kept, recent = [d[s]], [bar]
+        for t in d[s + 1:]:
+            local = float(np.clip(np.median(recent[-4:]), 0.75 * bar, 1.33 * bar))
+            r = (t - kept[-1]) / local
+            if 0.8 <= r <= 1.25:
+                recent.append(t - kept[-1])
+                kept.append(t)
+            elif r > 1.25 and abs(r - round(r)) <= 0.12 * round(r):
+                recent.append((t - kept[-1]) / round(r))
+                kept.append(t)
+        on_kick = sum(np.min(np.abs(bd - t)) < 0.06 for t in kept) if len(bd) else 0
+        if (len(kept), on_kick) > best_score:
+            best, best_score = np.array(kept), (len(kept), on_kick)
+    if len(best) < len(d):
+        log.info(f"  强拍筛选：保留 {len(best)}/{len(d)} 个（其余为半小节或错位）")
+    return best
 
 
-def _fit_steady(beats, period, times, subdiv):
-    """恒速：生成严格等距的拍点。先对模型拍点做稳健拟合，再有条件地用鼓击点精修。
+# ---------------- 拍号 ----------------
+def _bar_positions(times, classes, d, interval):
+    """指定鼓件的击点在"强拍间隔"中的相对位置（0~1）。"""
+    onsets = np.concatenate([np.asarray(times.get(c, [])) for c in classes])
+    pos = []
+    for t in onsets:
+        i = int(np.searchsorted(d, t, side="right")) - 1
+        if 0 <= i and t - d[i] < interval * 1.02:
+            pos.append(((t - d[i]) / interval) % 1)
+    return np.array(pos)
 
-    模型拍点带系统偏差：test2（193.0）被拟合成 192.6（4 分钟后小节线偏约 0.4 秒，超过一拍），
-    相位偏 10~15ms（193 BPM 下量化偏差 95 分位 36ms，逼近半个 16 分音符 39ms）。
-    鼓击点贴合"拍长/subdiv"细分网格的程度对拍长极敏感，能精修到 0.01 BPM，但拉丁、摇摆、
-    乐队现场式录音的击点本不在均匀网格上，无条件精修时真实录音集强拍命中从 87% 降到 79%。
-    故只在精修"让击点明显更贴网格（偏差降 20% 以上）且没有明显偏离模型拍点（中位偏离增加 ≤15ms）"时采用。
+
+def _choose_meter(beats, d, interval, times):
+    """全曲统一判断拍号。
+
+    先分二拍子类 / 三拍子类：底鼓+军鼓落在小节 1/6、1/3、2/3、5/6 处（三分）还是 1/8、1/4、3/8、5/8、3/4、7/8 处（二分）。
+    （只看底鼓和军鼓：镲片常有 16 分，6/8 的 16 分也会落在 1/4、3/4。）
+    三拍子类再分 3/4 / 6/8：6/8 的军鼓在小节正中（第二个附点拍），3/4 的军鼓在第 2、3 拍（1/3、2/3）。
+    鼓的证据不足时参考模型每个强拍间隔给出的拍数（3 → 3/4；2、6 → 6/8；其他 → 4/4）。
     """
-    model = _fit_model_beats(beats, period)
+    pos = _bar_positions(times, ("BD", "SD"), d, interval)
+    near = lambda pts: sum(np.sum(np.abs(pos - p) < 0.025) for p in pts)
+    triple = near((1 / 6, 1 / 3, 2 / 3, 5 / 6))
+    duple = near((1 / 8, 1 / 4, 3 / 8, 5 / 8, 3 / 4, 7 / 8))
+    model = _beats_per_interval(beats, d, interval)
+    if triple > 1.5 * duple and triple >= 8:
+        sd = _bar_positions(times, ("SD",), d, interval)
+        mid = np.sum(np.abs(sd - 0.5) < 0.025)
+        two_three = np.sum(np.abs(sd - 1 / 3) < 0.025) + np.sum(np.abs(sd - 2 / 3) < 0.025)
+        if mid != two_three:
+            meter = "6/8" if mid > two_three else "3/4"
+        else:
+            meter = "3/4" if model == 3 else "6/8"
+        log.info(f"  拍号依据：底鼓/军鼓三分位置 {triple} vs 二分位置 {duple}；军鼓在正中 {mid} vs 第 2/3 拍 {two_three}")
+        return meter
+    if duple > 1.5 * triple and duple >= 8:
+        log.info(f"  拍号依据：底鼓/军鼓二分位置 {duple} vs 三分位置 {triple}")
+        return "4/4"
+    log.info(f"  拍号依据：鼓的证据不足（三分 {triple} / 二分 {duple}），按模型每小节 {model} 拍")
+    return {3: "3/4", 2: "6/8", 6: "6/8"}.get(model, "4/4")
+
+
+# ---------------- 速度：恒速 / 分段 ----------------
+def _local_bar_lengths(idx, d, span=4):
+    """以 span 小节为窗的局部小节长（窗内强拍对序号做线性拟合）。"""
+    out = []
+    for i in range(len(d)):
+        sel = (idx >= idx[i]) & (idx <= idx[i] + span)
+        if sel.sum() >= 3:
+            out.append(float(np.polyfit(idx[sel], d[sel], 1)[0]))
+    return np.array(out)
+
+
+def _is_steady(idx, d):
+    local = _local_bar_lengths(idx, d)
+    med = np.median(local)
+    share = np.mean(np.abs(local / med - 1) <= TEMPO_TOLERANCE)
+    return bool(share >= STEADY_SHARE)
+
+
+def _robust_fit(x, y, tol):
+    """剔除离群点的线性拟合（4 轮，剔除残差 > tol 的点）。返回 (斜率, 截距)。"""
+    keep = np.ones(len(x), bool)
+    for _ in range(4):
+        slope, icpt = np.polyfit(x[keep], y[keep], 1)
+        keep = np.abs(y - (icpt + slope * x)) < tol
+        if keep.sum() < 3:
+            break
+    return float(slope), float(icpt)
+
+
+def _steady_bars(idx, d, times, eighths):
+    """全曲恒速：对强拍做稳健拟合得到小节长与相位，再有条件地用鼓击点精修。
+
+    模型拍点/强拍带系统偏差：test2（193.0）模型拟合为 192.6，4 分钟后小节线偏约 0.4 秒；相位偏 10~15ms。
+    底鼓+军鼓贴合 8 分网格的程度对小节长极敏感，可精修到 0.01 BPM；但拉丁、摇摆、现场式录音的击点不在均匀网格上，
+    无条件精修时真实录音集强拍命中从 87% 降到 79%。故只在"击点贴网格的偏差降 20% 以上、
+    且网格与模型强拍的中位偏离增加 ≤15ms"时采用。
+    """
+    bar, phase = _robust_fit(idx.astype(float), d, 0.1 * np.median(np.diff(d)))
+    n = np.arange(idx.min(), idx.max() + 1)
+    model = phase + n * bar
     anchor = np.sort(np.concatenate([times.get("BD", []), times.get("SD", [])]))
     if len(anchor) < 20:
         return model
-    p0 = float(np.median(np.diff(model)))
-    candidates = p0 * (1 + np.linspace(-0.015, 0.015, 301))
-    p1 = float(candidates[int(np.argmin([_grid_deviation(anchor, p / subdiv) for p in candidates]))])
-    sub = p1 / subdiv
+    candidates = bar * (1 + np.linspace(-0.015, 0.015, 301))
+    best = float(candidates[int(np.argmin([_grid_deviation(anchor, b / eighths) for b in candidates]))])
+    sub = best / eighths
     onset_phase = (np.angle(np.exp(2j * np.pi * anchor / sub).mean()) / (2 * np.pi) * sub) % sub
-    phase = onset_phase + np.round((model[0] - onset_phase) / sub) * sub
-    refined = phase + np.arange(len(model) + 2) * p1
-    better_fit = _grid_deviation(anchor, sub, phase) < 0.8 * _grid_deviation(anchor, p0 / subdiv, model[0])
-    near_model = _beat_offset(beats, refined) <= _beat_offset(beats, model) + 0.015
+    p1 = onset_phase + np.round((phase - onset_phase) / sub) * sub
+    refined = p1 + n * best
+    better_fit = _grid_deviation(anchor, sub, p1) < 0.8 * _grid_deviation(anchor, bar / eighths, phase)
+    near_model = _offset(d, refined) <= _offset(d, model) + 0.015
     if better_fit and near_model:
-        log.info(f"  拍长经鼓击点精修：{60 / p0:.2f} → {60 / p1:.2f}（每分钟拍数）")
+        log.info(f"  小节长经鼓击点精修：{bar:.4f} → {best:.4f} 秒")
         return refined
     return model
 
 
-def _beat_offset(beats, grid):
-    """模型拍点到等距网格最近拍的中位距离（秒）。"""
-    i = np.clip(np.searchsorted(grid, beats), 1, len(grid) - 1)
-    return float(np.median(np.minimum(np.abs(beats - grid[i - 1]), np.abs(beats - grid[i]))))
+def _tempo_segments(idx, d):
+    """按小节长分段，返回每段 (小节长, 相位, 起始小节序号)。只有持续 ≥MIN_SEGMENT_BARS 小节、
+    偏离当前段 >3% 才另起一段；结尾若偏离（如渐慢）可短于该长度。"""
+    local = _local_bar_lengths(idx, d, span=2)
+    local = np.array([np.median(local[max(0, i - 2):i + 3]) for i in range(len(local))])   # 5 点中值平滑
+    n = len(local)
+    cuts, ref, i = [0], float(np.median(local[:MIN_SEGMENT_BARS])), 0
+    while i < n:
+        if abs(local[i] / ref - 1) <= TEMPO_TOLERANCE:
+            i += 1
+            continue
+        j = i                                   # 连续偏离当前段速度的一串小节
+        while j < n and abs(local[j] / ref - 1) > TEMPO_TOLERANCE:
+            j += 1
+        if j - i >= MIN_SEGMENT_BARS or j == n:  # 足够长，或一直持续到结尾（渐慢等）→ 另起一段
+            if i > cuts[-1]:
+                cuts.append(i)
+            ref = float(np.median(local[i:j]))
+        i = j
+    cuts.append(len(d))
+
+    segments = []
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        x, y = idx[a:b].astype(float), d[a:b]
+        if len(x) >= 3:
+            bar, phase = _robust_fit(x, y, 0.1 * float(np.median(np.diff(y))))
+        else:
+            bar = float(np.median(local[a:b]))
+            phase = float(y[0] - x[0] * bar)
+        segments.append((bar, phase, int(idx[a])))
+    return segments
+
+
+def _segmented_bars(segments, idx):
+    """变速：各段按自身拟合生成小节线。段间在两条拟合线最接近处（切分点前后 3 小节内）切换，
+    使交界平滑——直接在检测到的切分点切换时，A10 的交界小节被拉长成 104.5 BPM（比前后两段都慢）。"""
+    switch = [segments[0][2]]
+    for (b0, p0, _), (b1, p1, k1) in zip(segments[:-1], segments[1:]):
+        ks = np.arange(max(switch[-1] + 1, k1 - 3), k1 + 4)
+        switch.append(int(ks[np.argmin(np.abs((p0 + ks * b0) - (p1 + ks * b1)))]))
+    switch.append(int(idx[-1]) + 1)
+    starts = []
+    for (bar, phase, _), a, b in zip(segments, switch[:-1], switch[1:]):
+        for k in range(a, b):
+            t = phase + k * bar
+            if not starts or t > starts[-1] + 0.5 * bar:
+                starts.append(t)
+    log.info(f"  变速分段：{len(segments)} 段，分别起于第 {[s + 1 for s in switch[:-1]]} 小节（按模型强拍计），"
+             f"速度 {[round(60 * 4 / s[0], 1) for s in segments]}（按 4 拍/小节折算）")
+    return np.array(starts)
+
+
+def _offset(d, grid):
+    """模型强拍到网格最近小节线的中位距离（秒）。"""
+    i = np.clip(np.searchsorted(grid, d), 1, len(grid) - 1)
+    return float(np.median(np.minimum(np.abs(d - grid[i - 1]), np.abs(d - grid[i]))))
 
 
 def _grid_deviation(times, step, phase=None):
@@ -211,101 +360,25 @@ def _grid_deviation(times, step, phase=None):
     return float(np.median(np.abs(r - np.round(r))) * step)
 
 
-def _fit_model_beats(beats, period):
-    """对模型拍点做剔除离群点的稳健线性拟合：每轮分配序号、拟合、剔除偏离 >0.1 拍的拍点，共 4 轮。"""
-    keep = np.ones(len(beats), bool)
-    phase = beats[0]
-    for _ in range(4):
-        idx = np.round((beats - phase) / period)
-        slope, icpt = np.polyfit(idx[keep], beats[keep], 1)
-        period, phase = float(slope), float(icpt)
-        resid = beats - (phase + np.round((beats - phase) / period) * period)
-        keep = np.abs(resid) < 0.1 * period
-    idx = np.round((beats - phase) / period)
-    return phase + np.arange(idx.min(), idx.max() + 1) * period
-
-
-def _bars_from_downbeats(beats, downbeats, bpb):
-    """变速时以模型的强拍为锚逐小节构建拍点，返回 (新拍点, 第一个锚点在新拍点中的序号)。
-
-    相邻锚点间拍数为 bpb 的整数倍 → 原样采用（倍数 >1 说明漏了强拍）；少于 bpb → 视为多报的强拍，跳过；
-    其他 → 该段按 round(拍数 / bpb) 个小节均分重排。这样模型的局部错误只影响局部：
-    A10 在变速点附近多报一拍，按全曲众数定相位时前半首整体错一拍。
-    """
-    idx = sorted({int(np.argmin(np.abs(beats - d))) for d in downbeats})
-    if len(idx) < 2:
-        return beats, 0
-    anchors = [idx[0]]
-    for b in idx[1:]:
-        if b - anchors[-1] >= bpb:
-            anchors.append(b)
-    out = list(beats[:anchors[0]])
-    for a, b in zip(anchors[:-1], anchors[1:]):
-        n = b - a
-        if n % bpb == 0:
-            out.extend(beats[a:b])
-        else:
-            k = max(1, round(n / bpb)) * bpb
-            out.extend(beats[a] + (beats[b] - beats[a]) * np.arange(k) / k)
-    out.extend(beats[anchors[-1]:])
-    return np.array(out), anchors[0]
-
-
-def _beats_per_bar(beats, downbeats):
-    """每小节拍数 = 相邻强拍之间拍数的众数（只接受 2、3、4、6，其他按 4）。"""
-    idx = [int(np.argmin(np.abs(beats - d))) for d in downbeats]
-    counts = [b - a for a, b in zip(idx[:-1], idx[1:]) if b > a]
-    bpb = Counter(counts).most_common(1)[0][0] if counts else 4
-    return bpb if bpb in (2, 3, 4, 6) else 4
-
-
-def _downbeat_phase(beats, downbeats, bpb):
-    """强拍所在拍序号 mod 每小节拍数 的众数。"""
-    idx = [int(np.argmin(np.abs(beats - d))) for d in downbeats]
-    return Counter(i % bpb for i in idx).most_common(1)[0][0] if idx else 0
-
-
-def _triplet_ratio(beats, times):
-    """鼓击点落在拍内 1/3、2/3 处的比例，相对落在 1/2 处的比例（>1 表示三连细分为主）。"""
-    onsets = np.concatenate([v for v in times.values() if len(v)])
-    pos = []
-    for t in onsets:
-        i = int(np.searchsorted(beats, t, side="right")) - 1
-        if 0 <= i < len(beats) - 1:
-            pos.append((t - beats[i]) / (beats[i + 1] - beats[i]))
-    pos = np.array(pos)
-    near = lambda x: np.sum(np.abs(pos - x) < 0.06)
-    return (near(1 / 3) + near(2 / 3)) / max(1, near(0.5) + near(0.25) + near(0.75))
-
-
-def _interpret_meter(beats, bpb, times):
-    """把"每小节几拍"换算成拍号与网格细分。返回 (每小节拍数, 每拍 16 分格数, (分子, 分母))。"""
-    if bpb == 3:
-        return 3, 4, (3, 4)
-    if bpb == 6:
-        return 6, 2, (6, 8)                          # 模型以 8 分音符为拍（A08 即如此）
-    if bpb == 2:
-        if _triplet_ratio(beats, times) > 1:
-            return 2, 6, (6, 8)                      # 附点四分为拍、三连细分
-        log.warning("  模型给出每小节 2 拍且非三连细分，按 4/4 处理（两个半小节合为一小节）")
-        return 4, 4, (4, 4)
-    return 4, 4, (4, 4)
-
-
-def _extend(beats, t_from, t_to):
-    """按端点拍长向前、向后延伸拍点，覆盖 [t_from, t_to + 一拍]。"""
-    head, tail = beats[1] - beats[0], beats[-1] - beats[-2]
-    pre = []
-    t = beats[0]
+# ---------------- 由小节线生成拍点 ----------------
+def _extend(starts, t_from, t_to):
+    """按端点小节长向前、向后延伸小节线，覆盖 [t_from, t_to]。"""
+    head, tail = starts[1] - starts[0], starts[-1] - starts[-2]
+    pre, t = [], starts[0]
     while t > t_from:
         t -= head
         pre.append(t)
-    post = []
-    t = beats[-1]
-    while t < t_to + tail:
+    post, t = [], starts[-1]
+    while t < t_to:
         t += tail
         post.append(t)
-    return np.concatenate([pre[::-1], beats, post])
+    return np.concatenate([pre[::-1], starts, post])
+
+
+def _beats_from_bars(starts, bpb):
+    """每小节内均匀生成 bpb 拍，最后补上末小节线。"""
+    beats = [s + (e - s) * k / bpb for s, e in zip(starts[:-1], starts[1:]) for k in range(bpb)]
+    return np.array(beats + [starts[-1]])
 
 
 # ---------------- 兜底：鼓击点自相关（旧方法，仅恒速 4/4） ----------------
@@ -329,16 +402,9 @@ def _estimate_tempo(times: dict, duration: float):
     best = 6000 / lags[int(np.argmax(ac[lags]))]
     anchor = np.sort(np.concatenate([times["BD"], times["SD"]]))
     search = np.arange(best * 0.97, best * 1.03, 0.01)
-    bpm = float(search[int(np.argmin([_fit(anchor, b)[1] for b in search]))])
-    return bpm, _fit(anchor, bpm)[0]
-
-
-def _fit(times, bpm):
-    """返回 (8 分网格相位秒, 击点距网格的中位偏差 ms)。"""
-    e8 = 30 / bpm
-    phase = (np.angle(np.exp(2j * np.pi * times / e8).mean()) / (2 * np.pi) * e8) % e8
-    r = (times - phase) / e8
-    return phase, float(np.median(np.abs(r - np.round(r))) * e8 * 1000)
+    bpm = float(search[int(np.argmin([_grid_deviation(anchor, 30 / b) for b in search]))])
+    step = 30 / bpm
+    return bpm, (np.angle(np.exp(2j * np.pi * anchor / step).mean()) / (2 * np.pi) * step) % step
 
 
 def _choose_downbeat(times: dict, bpm: float, phase: float) -> float:

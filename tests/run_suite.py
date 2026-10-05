@@ -209,24 +209,35 @@ def main():
     ap.add_argument("--tag", default="")
     args = ap.parse_args()
 
-    results = {}
+    results, failures = {}, []
     t0 = time.time()
     if args.suite in ("A", "all"):
         cases = sorted(p for p in (ROOT / "data" / "synth").iterdir() if p.is_dir() and args.only in p.name)
         results["A"] = []
         for c in cases:
             print(f"A: {c.name} ……", flush=True)
-            results["A"].append(eval_synth(c, args.no_post))
+            try:
+                results["A"].append(eval_synth(c, args.no_post))
+            except subprocess.CalledProcessError as e:
+                failures.append((c.name, e.stderr.decode(errors="ignore").strip().splitlines()[-1]))
     if args.suite in ("B", "all"):
         names = sorted(p.stem.replace("_MIX", "") for p in (MDB / "audio" / "full_mix").glob("*_MIX.wav")
                        if args.only in p.stem)
         results["B"] = []
         for n in names:
             print(f"B: {n} ……", flush=True)
-            results["B"].append(eval_mdb(n, args.no_post))
+            try:
+                results["B"].append(eval_mdb(n, args.no_post))
+            except subprocess.CalledProcessError as e:
+                failures.append((n, e.stderr.decode(errors="ignore").strip().splitlines()[-1]))
     for suite, rows in results.items():
         if rows:
             print_table(suite, rows)
+    if failures:
+        print(f"\n！！ {len(failures)} 个用例运行失败（流程崩溃）：")
+        for name, err in failures:
+            print(f"  {name}: {err}")
+    results["failures"] = failures
 
     out = ROOT / "tests" / "results"
     out.mkdir(parents=True, exist_ok=True)
