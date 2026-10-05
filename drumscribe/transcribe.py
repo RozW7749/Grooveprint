@@ -12,10 +12,12 @@ from adtof_pytorch import (FRAME_RNN_THRESHOLDS, PeakPicker, calculate_n_bins,
                            create_frame_rnn_model, get_default_weights_path)
 from adtof_pytorch.audio import create_adtof_processor
 
+from .kit import FAMILIES
+
 SAMPLERATE = 44100            # ADTOF 训练时的采样率
 FPS = 100                     # 模型每秒输出帧数
 STEM_GAIN = 3.0
-CLASSES = ("BD", "SD", "TT", "HH", "CY")   # ADTOF 输出顺序；CY 含 crash 与 ride
+CLASSES = FAMILIES             # ADTOF 输出顺序与 kit.FAMILIES 一致；CY 含 crash 与 ride，HH 含开/闭/脚踩
 
 
 THRESHOLD = dict(zip(CLASSES, FRAME_RNN_THRESHOLDS))   # 各类的判定门槛

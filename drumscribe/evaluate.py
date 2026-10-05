@@ -11,16 +11,15 @@ from collections import defaultdict
 from pathlib import Path
 
 import mido
+import numpy as np
+
+from .kit import FAMILIES as CLASSES
+from .kit import FAMILY_OF, GM_TO_FAMILY as GM_TO_CLASS   # 大类比对：ride 归入 CY，开/闭/踏镲归入 HH（同 ADTOF）
+from .kit import GM_TO_SUB
 
 MUSESCORE = r"C:\Program Files\MuseScore 4\bin\MuseScore4.exe"
-CLASSES = ("BD", "SD", "TT", "HH", "CY")
-# GM 音符号 → 五件套（ride 归入 CY，开/闭/踏镲都归入 HH，与 ADTOF 的合并方式一致）
-GM_TO_CLASS = {35: "BD", 36: "BD",
-               37: "SD", 38: "SD", 40: "SD",
-               41: "TT", 43: "TT", 45: "TT", 47: "TT", 48: "TT", 50: "TT",
-               42: "HH", 44: "HH", 46: "HH",
-               49: "CY", 51: "CY", 52: "CY", 53: "CY", 55: "CY", 57: "CY", 59: "CY"}
 V4_CLASSES = ("BD", "SD", "HH")
+SUB_FAMILIES = ("HH", "CY", "TT")   # 有细分类别的大类
 
 
 def load_slots(path):
@@ -107,20 +106,45 @@ def _segment_accuracy(ref, est, unit, slots_per_bar, classes):
     return {"ok": ok, "bars": total, "rate": ok / total if total else 1.0}
 
 
-def match_onsets(ref, est, tol=0.05):
-    """按时间（秒）一一配对两组击点，容差 ±tol，返回命中数。两组都需已排序。"""
-    i = j = hit = 0
+def match_pairs(ref, est, tol=0.05):
+    """按时间（秒）一一配对两组击点，容差 ±tol，返回配对的 (参考序号, 输出序号) 列表。两组都需已排序。"""
+    i = j = 0
+    pairs = []
     while i < len(ref) and j < len(est):
         d = est[j] - ref[i]
         if abs(d) <= tol:
-            hit += 1
+            pairs.append((i, j))
             i += 1
             j += 1
         elif d < 0:
             j += 1
         else:
             i += 1
-    return hit
+    return pairs
+
+
+def match_onsets(ref, est, tol=0.05):
+    """配对命中数。"""
+    return len(match_pairs(ref, est, tol))
+
+
+def sub_confusion(ref, est, tol=0.05):
+    """细分类别评估：ref、est 为 [(秒, 细分类别)]。在每个大类内按时间配对（大类已对上），
+    统计细分类别的混淆计数 {大类: {(参考细分, 输出细分): 次数}}。"""
+    out = {}
+    for fam in SUB_FAMILIES:
+        r = sorted((t, s) for t, s in ref if FAMILY_OF[s] == fam)
+        e = sorted((t, s) for t, s in est if FAMILY_OF[s] == fam)
+        conf = defaultdict(int)
+        for i, j in match_pairs(np.array([t for t, _ in r]), np.array([t for t, _ in e]), tol):
+            conf[(r[i][1], e[j][1])] += 1
+        out[fam] = dict(conf)
+    return out
+
+
+def gm_events_to_subs(events):
+    """[(秒, GM 音符号)] → [(秒, 细分类别)]，未归类的音符号丢弃。"""
+    return [(t, GM_TO_SUB[n]) for t, n in events if n in GM_TO_SUB]
 
 
 def format_result(res, label=""):

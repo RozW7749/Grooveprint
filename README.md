@@ -59,6 +59,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\evaluate.py 参考谱.mscz 
 | `drumscribe/separate.py` | 鼓分轨（Demucs） |
 | `drumscribe/transcribe.py` | 鼓转写（ADTOF，混音+3×鼓轨） |
 | `drumscribe/grid.py` | 节拍、拍号、强拍、小节网格（Beat This!） |
+| `drumscribe/kit.py` | 鼓件定义：大类、细分类别、GM 音符号 |
 | `drumscribe/score.py` | 击点量化为网格上的音符 |
 | `drumscribe/postprocess.py` | 后处理规则（可逐条开关） |
 | `drumscribe/midi.py` | 写 MIDI |

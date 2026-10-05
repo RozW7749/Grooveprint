@@ -15,6 +15,7 @@ F 的汇总按"所有曲目的命中数/参考数/输出数累加后再算"，�
 import argparse
 import json
 import subprocess
+from collections import defaultdict
 import sys
 import time
 from pathlib import Path
@@ -24,11 +25,17 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from drumscribe.evaluate import CLASSES, GM_TO_CLASS, beat_slots, compare, load_slots, match_onsets  # noqa: E402
+from drumscribe.evaluate import (CLASSES, GM_TO_CLASS, SUB_FAMILIES, beat_slots, compare,  # noqa: E402
+                                 gm_events_to_subs, load_slots, match_onsets, sub_confusion)
 
 OUT = ROOT / "output" / "suite"
 MDB = ROOT / "data" / "mdb"
 MDB_CLASS = {"KD": "BD", "SD": "SD", "HH": "HH", "TT": "TT", "CY": "CY"}   # OT（其他）不计
+# MDB 细类 → 细分类别（中国镲、溅镲并入 crash；铃鼓 TMB 等不计）
+MDB_SUB = {"KD": "BD", "SD": "SD", "SDB": "SD", "SDD": "SD", "SDF": "SD", "SDG": "SD", "SDNS": "SD", "SST": "SD_rim",
+           "CHH": "HH_closed", "PHH": "HH_pedal", "OHH": "HH_open",
+           "RDC": "CY_ride", "RDB": "CY_bell", "CRC": "CY_crash", "CHC": "CY_crash", "SPC": "CY_crash",
+           "HIT": "TT_high", "MHT": "TT_mid", "HFT": "TT_floor", "LFT": "TT_floor"}
 
 
 # ---------------- 公共 ----------------
@@ -43,14 +50,22 @@ def run_pipeline(audio, out_dir, no_post):
     return song / "drums.mid", read("analysis.json"), raw
 
 
-def midi_onsets(mid, ana):
-    """把最终 MIDI 换算回音频时间：t = bar_start + MIDI 内的秒数（按 MIDI 速度表，含变速）。"""
-    out = {c: [] for c in CLASSES}
-    t = 0.0
+def midi_events(mid, offset=0.0):
+    """MIDI 中鼓音符（channel 10）的 [(音频时间秒, GM 音符号)]：t = offset + MIDI 内按速度表换算的秒数。"""
+    out, t = [], 0.0
     for msg in mido.MidiFile(str(mid)):          # 直接遍历 MidiFile 时 msg.time 为按速度表换算的秒数
         t += msg.time
-        if msg.type == "note_on" and msg.velocity > 0 and msg.note in GM_TO_CLASS:
-            out[GM_TO_CLASS[msg.note]].append(ana["bar_start"] + t)
+        if msg.type == "note_on" and msg.velocity > 0 and msg.channel == 9:
+            out.append((offset + t, msg.note))
+    return out
+
+
+def by_family(events):
+    """[(秒, GM)] → {大类: 排序后的时间数组}。"""
+    out = {c: [] for c in CLASSES}
+    for t, n in events:
+        if n in GM_TO_CLASS:
+            out[GM_TO_CLASS[n]].append(t)
     return {c: np.sort(v) for c, v in out.items()}
 
 
@@ -101,24 +116,13 @@ def tempo_verdict(est, ref):
 
 
 # ---------------- A：合成 ----------------
-def performance_onsets(perf_mid):
-    """演奏版 MIDI（make_synth 写成 120 BPM、960 tpb，时间即音频时间）中鼓音符的真实发声时间。"""
-    mf = mido.MidiFile(str(perf_mid))
-    sec_per_tick = 60 / 120 / mf.ticks_per_beat
-    out = {c: [] for c in CLASSES}
-    for tr in mf.tracks:
-        tick = 0
-        for msg in tr:
-            tick += msg.time
-            if msg.type == "note_on" and msg.velocity > 0 and msg.channel == 9 and msg.note in GM_TO_CLASS:
-                out[GM_TO_CLASS[msg.note]].append(tick * sec_per_tick)
-    return {c: np.sort(v) for c, v in out.items()}
-
-
 def eval_synth(case_dir, no_post):
     meta = json.loads((case_dir / "meta.json").read_text(encoding="utf-8"))
     mid, ana, raw = run_pipeline(case_dir / f"{meta['name']}.mp3", OUT / "A", no_post)
-    truth = performance_onsets(case_dir / "performance.mid")
+    # 演奏版 MIDI 的时间即音频时间（make_synth 已把开头留白计入）
+    truth_events = midi_events(case_dir / "performance.mid")
+    est_events = midi_events(mid, ana["bar_start"])
+    truth = by_family(truth_events)
     ref, spb, _, meter = load_slots(case_dir / "reference.mid")
     res = compare(ref, load_slots(mid)[0], spb, beat_unit=beat_slots(meter))
     verdict = tempo_verdict(ana["bpm"], meta["tempo"][0][1]) if len(meta["tempo"]) == 1 else "变速"
@@ -127,19 +131,31 @@ def eval_synth(case_dir, no_post):
         "name": meta["name"], "tempo_ref": "/".join(str(t) for _, t in meta["tempo"]), "tempo_est": ana["bpm"],
         "tempo": verdict, "meter_ref": meter, "meter_est": ana["meter"], "meter_ok": meter_ok,
         "downbeat": verdict == "✓" and meter_ok and res["offset"] % spb == 0,   # 速度或拍号错时强拍无从谈起
-        "raw": onset_counts(truth, raw), "final": onset_counts(truth, midi_onsets(mid, ana)),
+        "raw": onset_counts(truth, raw), "final": onset_counts(truth, by_family(est_events)),
+        "sub": sub_conf(gm_events_to_subs(truth_events), gm_events_to_subs(est_events)),
         "v4_beat": round(res["v4_beat"]["rate"], 3), "v4_bar": round(res["v4"]["rate"], 3),
     }
+
+
+def sub_conf(ref, est):
+    """细分混淆计数，键转成字符串以便存 JSON：{大类: {"参考>输出": 次数}}。"""
+    return {fam: {f"{r}>{e}": n for (r, e), n in conf.items()} for fam, conf in sub_confusion(ref, est).items()}
 
 
 # ---------------- B：MDB 真实录音 ----------------
 def eval_mdb(name, no_post):
     mid, ana, raw = run_pipeline(MDB / "audio" / "full_mix" / f"{name}_MIX.wav", OUT / "B", no_post)
+    est_events = midi_events(mid, ana["bar_start"])
     ref = {c: [] for c in CLASSES}
     for line in (MDB / "annotations" / "class" / f"{name}_class.txt").read_text().split("\n"):
         parts = line.split()
         if len(parts) == 2 and parts[1] in MDB_CLASS:
             ref[MDB_CLASS[parts[1]]].append(float(parts[0]))
+    ref_subs = []
+    for line in (MDB / "annotations" / "subclass" / f"{name}_subclass.txt").read_text().split("\n"):
+        parts = line.split()
+        if len(parts) == 2 and parts[1] in MDB_SUB:
+            ref_subs.append((float(parts[0]), MDB_SUB[parts[1]]))
 
     beats = np.array([[float(x) for x in ln.split()] for ln in
                       (MDB / "annotations" / "beats" / f"{name}_MIX.beats").read_text().split("\n") if ln.strip()])
@@ -154,7 +170,8 @@ def eval_mdb(name, no_post):
         "name": name, "tempo_ref": round(float(ref_bpm), 2), "tempo_est": ana["bpm"],
         "tempo": tempo_verdict(ana["bpm"], ref_bpm), "meter_ref": ref_meter, "meter_est": ana["meter"],
         "meter_ok": ref_meter == ana["meter"], "downbeat": db_hit,
-        "raw": onset_counts(ref, raw), "final": onset_counts(ref, midi_onsets(mid, ana)),
+        "raw": onset_counts(ref, raw), "final": onset_counts(ref, by_family(est_events)),
+        "sub": sub_conf(ref_subs, gm_events_to_subs(est_events)),
     }
 
 
@@ -199,6 +216,26 @@ def print_table(suite, rows):
           + f"  合计 {f_from_counts(final):.2f}")
     if suite == "A":
         print(f"  V4 平均：按拍 {np.mean([r['v4_beat'] for r in rows]):.0%}，按小节 {np.mean([r['v4_bar'] for r in rows]):.0%}")
+    print_sub_summary(rows)
+
+
+def print_sub_summary(rows):
+    """细分类别：大类已对上的击点里，细分类别判对的比例，以及每种参考细类被输出成了什么。"""
+    for fam in SUB_FAMILIES:
+        conf = defaultdict(int)
+        for r in rows:
+            for key, n in r.get("sub", {}).get(fam, {}).items():
+                conf[tuple(key.split(">"))] += n
+        total = sum(conf.values())
+        if not total:
+            continue
+        right = sum(n for (a, b), n in conf.items() if a == b)
+        parts = []
+        for ref_sub in sorted({a for a, _ in conf}):
+            outs = {b: n for (a, b), n in conf.items() if a == ref_sub}
+            parts.append(f"{ref_sub}({sum(outs.values())})→" + "/".join(f"{b} {n}" for b, n in
+                                                                          sorted(outs.items(), key=lambda x: -x[1])))
+        print(f"  细分 {fam}：正确 {right}/{total} = {right / total:.0%}；" + "；".join(parts))
 
 
 def main():

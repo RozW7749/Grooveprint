@@ -1,4 +1,4 @@
-"""把击点量化成网格上的音符列表，供后处理与写 MIDI 使用。
+"""把击点量化成网格上的音符列表，供后处理、细分与写 MIDI 使用。
 
 slot：从第 1 小节起点算起的 16 分音符序号。网格可变速，位置按所在拍内的比例换算。
 """
@@ -13,12 +13,9 @@ from .transcribe import DrumHits
 @dataclass
 class Note:
     slot: int
-    cls: str          # BD / SD / TT / HH / CY
-    strength: float   # 模型置信度 0~1
-
-
-def slots_per_bar(grid: Grid) -> int:
-    return grid.slots_per_bar
+    cls: str                  # 大类：BD / SD / TT / HH / CY
+    strength: float           # 模型置信度 0~1
+    sub: str | None = None    # 细分类别（见 kit.SUBCLASSES）；None 表示未细分，写 MIDI 时取默认
 
 
 def quantize(hits: DrumHits, grid: Grid):

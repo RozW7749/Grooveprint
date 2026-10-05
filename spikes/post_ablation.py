@@ -10,7 +10,7 @@ from drumscribe.audio import load_audio  # noqa: E402
 from drumscribe.evaluate import compare, load_slots  # noqa: E402
 from drumscribe.grid import build_grid  # noqa: E402
 from drumscribe.postprocess import RULES, postprocess  # noqa: E402
-from drumscribe.score import quantize, slots_per_bar  # noqa: E402
+from drumscribe.score import quantize  # noqa: E402
 from drumscribe.transcribe import SAMPLERATE, build_input, load_transcriber, transcribe  # noqa: E402
 
 
@@ -27,7 +27,7 @@ def main(song, stem, ref_path):
     hits = transcribe(load_transcriber("cuda"), audio, "cuda")
     grid = build_grid(mix, SAMPLERATE, hits.times, len(audio) / SAMPLERATE, "cuda")
     notes, _ = quantize(hits, grid)
-    spb = slots_per_bar(grid)
+    spb = grid.slots_per_bar
     ref = load_slots(ref_path)[0]
     offset = compare(ref, to_slots(notes), spb)["offset"]
 
