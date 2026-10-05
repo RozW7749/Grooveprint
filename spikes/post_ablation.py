@@ -27,7 +27,7 @@ def main(song, stem, ref_path):
     grid = build_grid(hits.times, len(audio) / SAMPLERATE)
     notes, _ = quantize(hits, grid)
     spb = slots_per_bar(grid)
-    ref, _, _ = load_slots(ref_path)
+    ref = load_slots(ref_path)[0]
     offset = compare(ref, to_slots(notes), spb)["offset"]
 
     def row(label, rules):

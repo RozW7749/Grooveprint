@@ -3,6 +3,7 @@
 流程：分轨（drums.wav）→ 转写（混音+3×鼓轨）→ 测速与小节网格 → 量化 → 后处理 → 写 MIDI（drums.mid）
 """
 import argparse
+import json
 import logging
 import sys
 import time
@@ -62,6 +63,9 @@ def main(argv=None):
     audio = build_input(mix_mono, drums_mono)
     hits = transcribe(load_transcriber(device), audio, device)
     log.info("  击点数：" + "  ".join(f"{k}={len(v)}" for k, v in hits.times.items()))
+    # 量化前的原始击点（音频时间，秒）：评估"转写本身"时用，不受测速/量化影响
+    (song_dir / "hits_raw.json").write_text(json.dumps(
+        {k: [round(float(t), 4) for t in v] for k, v in hits.times.items()}), encoding="utf-8")
 
     # 3. 测速与小节网格
     log.info("[3/4] 测速与小节网格……")
@@ -77,6 +81,11 @@ def main(argv=None):
     midi_path = song_dir / "drums.mid"
     bars = write_drum_midi(notes, grid, midi_path)
     log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")
+    # 分析结果：MIDI 0 点对应音频的 bar_start 秒，供评估把 MIDI 换算回音频时间
+    (song_dir / "analysis.json").write_text(json.dumps({
+        "input": str(args.input), "bpm": round(grid.bpm, 3), "meter": f"{grid.beats_per_bar}/4",
+        "bar_start": round(grid.bar_start, 4), "bars": bars, "notes": len(notes),
+        "postprocess": not args.no_post}, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info(f"完成，用时 {time.time() - t0:.1f} 秒")
 
 

@@ -26,7 +26,7 @@ V4_CLASSES = ("BD", "SD", "HH")
 def load_slots(path):
     """读 MIDI（或用 MuseScore 先把 .mscz 转成 MIDI，反复记号会被展开）。
 
-    返回 (slot → 鼓件集合, 每小节格数, 速度)。
+    返回 (slot → 鼓件集合, 每小节格数, 速度, 拍号字符串如 "6/8")。
     """
     path = Path(path)
     if path.suffix.lower() == ".mscz":
@@ -53,7 +53,13 @@ def load_slots(path):
                     unknown.add(msg.note)
     if unknown:
         print(f"注意：{path.name} 中有未归类的音符号 {sorted(unknown)}，已忽略")
-    return dict(slots), numer * 16 // denom, bpm
+    return dict(slots), numer * 16 // denom, bpm, f"{numer}/{denom}"
+
+
+def beat_slots(meter: str) -> int:
+    """一拍占几个 16 分格：复拍子（6/8、9/8、12/8）一拍 = 附点四分 = 6 格，其余按分母。"""
+    numer, denom = map(int, meter.split("/"))
+    return 6 if denom == 8 and numer % 3 == 0 else 16 // denom
 
 
 def best_offset(ref, est, max_shift=64):
@@ -63,7 +69,7 @@ def best_offset(ref, est, max_shift=64):
     return max(range(-max_shift, max_shift + 1), key=hits)
 
 
-def compare(ref, est, slots_per_bar, offset=None):
+def compare(ref, est, slots_per_bar, offset=None, beat_unit=4):
     if offset is None:
         offset = best_offset(ref, est)
     est = {s + offset: c for s, c in est.items()}
@@ -82,9 +88,9 @@ def compare(ref, est, slots_per_bar, offset=None):
     # V4 的四种口径：按小节 / 按拍 × 严格（BD/SD/HH）/ 镲片合并（BD/SD/HH∪CY，忽略踩镲、吊镲、ride 之间的混淆）
     merged = lambda d: {s: ({"CYM"} if c & {"HH", "CY"} else set()) | (c & {"BD", "SD"}) for s, c in d.items()}
     for key, unit, r, e, classes in (("v4", slots_per_bar, ref, est, V4_CLASSES),
-                                     ("v4_beat", 4, ref, est, V4_CLASSES),
+                                     ("v4_beat", beat_unit, ref, est, V4_CLASSES),
                                      ("v4_merged", slots_per_bar, merged(ref), merged(est), ("BD", "SD", "CYM")),
-                                     ("v4_beat_merged", 4, merged(ref), merged(est), ("BD", "SD", "CYM"))):
+                                     ("v4_beat_merged", beat_unit, merged(ref), merged(est), ("BD", "SD", "CYM"))):
         result[key] = _segment_accuracy(r, e, unit, slots_per_bar, classes)
     return result
 
@@ -99,6 +105,22 @@ def _segment_accuracy(ref, est, unit, slots_per_bar, classes):
             ok += all({s for s in range(lo, lo + unit) if c in ref.get(s, ())} ==
                       {s for s in range(lo, lo + unit) if c in est.get(s, ())} for c in classes)
     return {"ok": ok, "bars": total, "rate": ok / total if total else 1.0}
+
+
+def match_onsets(ref, est, tol=0.05):
+    """按时间（秒）一一配对两组击点，容差 ±tol，返回命中数。两组都需已排序。"""
+    i = j = hit = 0
+    while i < len(ref) and j < len(est):
+        d = est[j] - ref[i]
+        if abs(d) <= tol:
+            hit += 1
+            i += 1
+            j += 1
+        elif d < 0:
+            j += 1
+        else:
+            i += 1
+    return hit
 
 
 def format_result(res, label=""):
