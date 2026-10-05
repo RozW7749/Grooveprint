@@ -67,10 +67,11 @@ def main(argv=None):
     (song_dir / "hits_raw.json").write_text(json.dumps(
         {k: [round(float(t), 4) for t in v] for k, v in hits.times.items()}), encoding="utf-8")
 
-    # 3. 测速与小节网格
-    log.info("[3/4] 测速与小节网格……")
-    grid = build_grid(hits.times, len(audio) / SAMPLERATE)
-    log.info(f"  {grid.bpm:.2f} BPM，{grid.beats_per_bar}/4，第 1 小节起点 = 音频 {grid.bar_start:+.3f} 秒")
+    # 3. 节拍、拍号与小节网格（Beat This! 在原混音上运行）
+    log.info("[3/4] 节拍与小节网格……")
+    grid = build_grid(mix_mono, SAMPLERATE, hits.times, len(audio) / SAMPLERATE, device)
+    meter = f"{grid.meter[0]}/{grid.meter[1]}"
+    log.info(f"  {grid.bpm:.2f} BPM（四分音符），{meter}，第 1 小节起点 = 音频 {grid.bar_start:+.3f} 秒")
 
     # 4. 量化、后处理、写 MIDI
     notes, stats = quantize(hits, grid)
@@ -83,7 +84,7 @@ def main(argv=None):
     log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")
     # 分析结果：MIDI 0 点对应音频的 bar_start 秒，供评估把 MIDI 换算回音频时间
     (song_dir / "analysis.json").write_text(json.dumps({
-        "input": str(args.input), "bpm": round(grid.bpm, 3), "meter": f"{grid.beats_per_bar}/4",
+        "input": str(args.input), "bpm": round(grid.bpm, 3), "meter": meter, "steady": grid.steady,
         "bar_start": round(grid.bar_start, 4), "bars": bars, "notes": len(notes),
         "postprocess": not args.no_post}, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info(f"完成，用时 {time.time() - t0:.1f} 秒")

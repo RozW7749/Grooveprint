@@ -3,7 +3,7 @@ output/
 
 # 测试数据：合成集可由 tests/make_synth.py 重新生成；MDB Drums 按 tests/README.md 下载
 data/
-# 第三方程序（FluidSynth 便携版），按 tests/README.md 下载
+# 第三方程序与模型权重：FluidSynth 便携版（见 tests/README.md）、Beat This! 权重（见 requirements.txt）
 third_party/
 
 # 歌曲音频：体积大且有版权，不纳入版本管理

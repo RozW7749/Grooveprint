@@ -8,7 +8,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from .grid import Grid
-from .score import SLOTS_PER_BEAT, Note, slots_per_bar
+from .score import Note
 from .transcribe import THRESHOLD, DrumHits
 
 log = logging.getLogger(__name__)
@@ -26,10 +26,10 @@ class Context:
 
     @property
     def spb(self) -> int:
-        return slots_per_bar(self.grid)
+        return self.grid.slots_per_bar
 
     def slot_time(self, slot: int) -> float:
-        return self.grid.bar_start + slot * self.grid.beat / SLOTS_PER_BEAT
+        return self.grid.slot_time(slot)
 
 
 def postprocess(notes: list[Note], hits: DrumHits, grid: Grid, rules=None) -> list[Note]:

@@ -34,7 +34,8 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\musescore_check.py output\�
                      │
               [transcribe] ADTOF ──► 五件套击点（BD/SD/TT/HH/CY）
                      │
-              [grid] 击点自相关测速 → 恒速拟合 → 8 种半拍偏移定强拍 → 补齐弱起小节
+              [grid] Beat This! 拍点/强拍（原混音）→ 规整 → 恒速拟合（条件性用鼓击点精修）或变速逐小节
+                     → 拍号（4/4、3/4、6/8）→ 补齐弱起小节
                      │
               [score] 16 分量化
                      │
@@ -57,17 +58,19 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\evaluate.py 参考谱.mscz 
 | `drumscribe/audio.py` | 音频读写（统一用 ffmpeg 解码） |
 | `drumscribe/separate.py` | 鼓分轨（Demucs） |
 | `drumscribe/transcribe.py` | 鼓转写（ADTOF，混音+3×鼓轨） |
-| `drumscribe/grid.py` | 测速、强拍、小节网格 |
+| `drumscribe/grid.py` | 节拍、拍号、强拍、小节网格（Beat This!） |
 | `drumscribe/score.py` | 击点量化为网格上的音符 |
 | `drumscribe/postprocess.py` | 后处理规则（可逐条开关） |
 | `drumscribe/midi.py` | 写 MIDI |
 | `drumscribe/evaluate.py` | 用参考谱逐格评估 |
 | `drumscribe/__main__.py` | 命令行入口，串起整个流程 |
 | `tools/` | 辅助检查工具 |
+| `tests/` | 测试套件：合成集 + MDB Drums 真实录音集，见 [tests/README.md](tests/README.md) |
 | `spikes/` | 已归档的实验脚本（M2 及 re2），保留以便复现 log.md 中的结论，不随正式代码维护 |
 
 ## 当前局限
 
-- 假设全曲恒速、4/4；第 1 拍与第 3 拍的区分不可靠（程序会给出提示）
+- 只有 16 分网格：三连音、摇摆（爵士、shuffle）会被量化变形
+- 速度可能出现半速/倍速歧义（如快速爵士、速度金属）
 - 不区分开/闭镲、嗵鼓音高、crash/ride（CY 合并了 crash 与 ride）
 - 嗵鼓误报较多；踩镲有零散漏/多；脚踩闭镲记为手打踩镲（见 log.md）

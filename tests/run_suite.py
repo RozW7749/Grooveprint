@@ -44,17 +44,41 @@ def run_pipeline(audio, out_dir, no_post):
 
 
 def midi_onsets(mid, ana):
-    """把最终 MIDI 换算回音频时间：t = bar_start + tick / TPB × 60 / BPM（恒速）。"""
-    mf = mido.MidiFile(str(mid))
-    sec_per_tick = 60 / ana["bpm"] / mf.ticks_per_beat
+    """把最终 MIDI 换算回音频时间：t = bar_start + MIDI 内的秒数（按 MIDI 速度表，含变速）。"""
     out = {c: [] for c in CLASSES}
+    t = 0.0
+    for msg in mido.MidiFile(str(mid)):          # 直接遍历 MidiFile 时 msg.time 为按速度表换算的秒数
+        t += msg.time
+        if msg.type == "note_on" and msg.velocity > 0 and msg.note in GM_TO_CLASS:
+            out[GM_TO_CLASS[msg.note]].append(ana["bar_start"] + t)
+    return {c: np.sort(v) for c, v in out.items()}
+
+
+def midi_bar_times(mid, ana):
+    """最终 MIDI 每条小节线对应的音频时间（按 MIDI 的拍号与速度表，含变速）。"""
+    mf = mido.MidiFile(str(mid))
+    tempos, numer, denom, end = [(0, 500000)], 4, 4, 0
     for tr in mf.tracks:
         tick = 0
         for msg in tr:
             tick += msg.time
-            if msg.type == "note_on" and msg.velocity > 0 and msg.note in GM_TO_CLASS:
-                out[GM_TO_CLASS[msg.note]].append(ana["bar_start"] + tick * sec_per_tick)
-    return {c: np.sort(v) for c, v in out.items()}
+            if msg.type == "set_tempo":
+                tempos.append((tick, msg.tempo))
+            elif msg.type == "time_signature" and tick == 0:
+                numer, denom = msg.numerator, msg.denominator
+        end = max(end, tick)
+    tempos = sorted(dict(tempos).items())
+    bar_ticks = mf.ticks_per_beat * 4 * numer // denom
+    out = []
+    for target in range(0, end + bar_ticks, bar_ticks):
+        sec, last_tick, last_tempo = 0.0, 0, tempos[0][1]
+        for tk, tp in tempos:
+            if tk >= target:
+                break
+            sec += mido.tick2second(tk - last_tick, mf.ticks_per_beat, last_tempo)
+            last_tick, last_tempo = tk, tp
+        out.append(ana["bar_start"] + sec + mido.tick2second(target - last_tick, mf.ticks_per_beat, last_tempo))
+    return np.array(out)
 
 
 def onset_counts(ref, est):
@@ -123,9 +147,9 @@ def eval_mdb(name, no_post):
     ref_bpm = 60 / np.polyfit(np.arange(len(beats)), beats[:, 0], 1)[0]
     ref_meter = f"{int(beats[:, 1].max())}/4"
     downbeats = beats[beats[:, 1] == 1, 0]
-    bar = 60 / ana["bpm"] * int(ana["meter"].split("/")[0])
-    k = np.round((downbeats - ana["bar_start"]) / bar)
-    db_hit = float(np.mean(np.abs(downbeats - (ana["bar_start"] + k * bar)) <= 0.07)) if len(downbeats) else None
+    lines = midi_bar_times(mid, ana)
+    db_hit = (float(np.mean([np.min(np.abs(lines - d)) <= 0.07 for d in downbeats]))
+              if len(downbeats) else None)
     return {
         "name": name, "tempo_ref": round(float(ref_bpm), 2), "tempo_est": ana["bpm"],
         "tempo": tempo_verdict(ana["bpm"], ref_bpm), "meter_ref": ref_meter, "meter_est": ana["meter"],

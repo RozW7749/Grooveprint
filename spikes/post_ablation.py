@@ -22,9 +22,10 @@ def to_slots(notes):
 
 
 def main(song, stem, ref_path):
-    audio = build_input(load_audio(song, SAMPLERATE, 1)[0], load_audio(stem, SAMPLERATE, 1)[0])
+    mix = load_audio(song, SAMPLERATE, 1)[0]
+    audio = build_input(mix, load_audio(stem, SAMPLERATE, 1)[0])
     hits = transcribe(load_transcriber("cuda"), audio, "cuda")
-    grid = build_grid(hits.times, len(audio) / SAMPLERATE)
+    grid = build_grid(mix, SAMPLERATE, hits.times, len(audio) / SAMPLERATE, "cuda")
     notes, _ = quantize(hits, grid)
     spb = slots_per_bar(grid)
     ref = load_slots(ref_path)[0]
