@@ -17,7 +17,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
 | `drums.wav` | 鼓分轨 |
 | `drums.mid` | 鼓 MIDI：已测速、已定小节线、16 分量化、GM 鼓映射（channel 10） |
 
-常用选项：`-o 目录` 指定输出目录；`--reuse-stem` 已有 drums.wav 时跳过分轨；`--no-post` 跳过后处理；`--no-subdivide` 跳过镲片细分（不跑 DrumSep）；`--cpu` 强制用 CPU。
+常用选项：`-o 目录` 指定输出目录；`--reuse-stem` 已有 drums.wav 时跳过分轨；`--no-post` 跳过后处理；`--no-subdivide` 跳过镲片细分（不跑 DrumSep）；`--no-ride` 本曲没有 ride（计时镲片记为开镲）；`--cpu` 强制用 CPU。
 
 检查 MIDI 在 MuseScore 中的导入结果（速度、小节数），并导出 .mscz：
 

@@ -28,6 +28,8 @@ def main(argv=None):
     parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有 drums.wav 时跳过分轨")
     parser.add_argument("--no-post", action="store_true", help="跳过后处理（用于对比）")
     parser.add_argument("--no-subdivide", action="store_true", help="跳过镲片/嗵鼓细分（不运行 DrumSep）")
+    parser.add_argument("--no-ride", action="store_true",
+                        help="本曲没有 ride：计时的吊镲类音符改记为开镲（半开踩镲计时常被误判为 ride）")
     parser.add_argument("--cpu", action="store_true", help="强制使用 CPU")
     args = parser.parse_args(argv)
 
@@ -84,7 +86,7 @@ def main(argv=None):
     if not args.no_subdivide:
         log.info("  细分：DrumSep 鼓件分离……")
         stems = load_or_separate(drums_path, song_dir / "drumsep.npy", device, args.reuse_stem)
-        notes = subdivide(notes, grid, stems)
+        notes = subdivide(notes, grid, stems, no_ride=args.no_ride)
     midi_path = song_dir / "drums.mid"
     bars = write_drum_midi(notes, grid, midi_path)
     log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")
