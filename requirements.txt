@@ -20,3 +20,8 @@ adtof-pytorch @ git+https://github.com/xavriley/ADTOF-pytorch.git@85c192e78f716e
 #   https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt
 #   （sha256 8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331）
 beat-this @ git+https://github.com/CPJKU/beat_this.git@b95c8ab0c58c2d9fcfd40508ae8dffbc05ac4f5c
+# DrumSep（MDX23C，aufr33 & jarredou，6 轨）权重与配置需手动下载到 third_party/drumsep/：
+#   https://huggingface.co/Politrees/UVR_resources/resolve/main/models/MDX23C/MDX23C-DrumSep-aufr33-jarredou.ckpt
+#   （sha256 d2a4aa53eb584d21eead358a4e66d1882ad182911be018f052b5da73be9096d0）
+#   https://huggingface.co/Politrees/UVR_resources/resolve/main/models/MDX23C/config_drumsep_mdx23c.yaml
+pyyaml==6.0.3

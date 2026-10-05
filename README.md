@@ -17,7 +17,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
 | `drums.wav` | 鼓分轨 |
 | `drums.mid` | 鼓 MIDI：已测速、已定小节线、16 分量化、GM 鼓映射（channel 10） |
 
-常用选项：`-o 目录` 指定输出目录；`--reuse-stem` 已有 drums.wav 时跳过分轨；`--no-post` 跳过后处理；`--cpu` 强制用 CPU。
+常用选项：`-o 目录` 指定输出目录；`--reuse-stem` 已有 drums.wav 时跳过分轨；`--no-post` 跳过后处理；`--no-subdivide` 跳过镲片细分（不跑 DrumSep）；`--cpu` 强制用 CPU。
 
 检查 MIDI 在 MuseScore 中的导入结果（速度、小节数），并导出 .mscz：
 
@@ -42,6 +42,8 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\musescore_check.py output\�
               [postprocess] 易混同格二选一（踩镲/吊镲、军鼓/嗵鼓）、按节奏型补吊镲/删孤立弱音、
                             双手 16 分踩镲时军鼓格去踩镲、每格最多两个手部音符
                      │
+              [subdivide] DrumSep 6 轨（旁路）→ 吊镲类分 ride / crash（踩镲、嗵鼓细分开发中）
+                     │
               [midi] → drums.mid
 ```
 
@@ -62,6 +64,9 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\evaluate.py 参考谱.mscz 
 | `drumscribe/kit.py` | 鼓件定义：大类、细分类别、GM 音符号 |
 | `drumscribe/score.py` | 击点量化为网格上的音符 |
 | `drumscribe/postprocess.py` | 后处理规则（可逐条开关） |
+| `drumscribe/drumsep.py` | 鼓件分离（MDX23C DrumSep 6 轨） |
+| `drumscribe/subdivide.py` | 细分：给音符贴细分类别 |
+| `drumscribe/vendor/` | 第三方模型结构代码（MIT） |
 | `drumscribe/midi.py` | 写 MIDI |
 | `drumscribe/evaluate.py` | 用参考谱逐格评估 |
 | `drumscribe/__main__.py` | 命令行入口，串起整个流程 |
@@ -73,5 +78,5 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\evaluate.py 参考谱.mscz 
 
 - 只有 16 分网格：三连音、摇摆（爵士、shuffle）会被量化变形
 - 速度可能出现半速/倍速歧义（如快速爵士、速度金属）
-- 不区分开/闭镲、嗵鼓音高、crash/ride（CY 合并了 crash 与 ride）
+- 吊镲类已分 ride / crash（约 80%）；踩镲开/闭/脚踩、嗵鼓音高尚未区分
 - 嗵鼓误报较多；踩镲有零散漏/多；脚踩闭镲记为手打踩镲（见 log.md）

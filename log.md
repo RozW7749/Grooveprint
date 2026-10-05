@@ -297,6 +297,25 @@ Swing/Shuffle 按惯例记为平直 8 分音符并加标记，与三连音以"�
 | 吊镲类 | 20% | 14%（ride 699 全记为 crash） |
 | 嗵鼓 | 20% | 18%（全记为中嗵） |
 
+## 2026-10-05 M7：DrumSep 接入，ride / crash 细分上线
+
+**选型**：候选中只有 MDX23C DrumSep（aufr33 & jarredou，6 轨 kick/snare/toms/hh/ride/crash）能把踩镲、ride、crash 分开
+（inagoy DrumSep 镲片合一；LarsNet、jarredou 5 轨 ride+crash 合一）。原发布仓库 jarredou/models 已删除，
+权重取自 HuggingFace 镜像 Politrees/UVR_resources（sha256 d2a4aa53…，与镜像登记一致），weights_only 加载；
+模型结构取自 ZFTurbo MSST（MIT，commit 84b1eac），放在 drumscribe/vendor/mdx23c.py，仅替换一个辅助函数。
+同系列模型标注 CC BY-NC-SA 4.0。4GB 显存峰值 816 MiB，60 秒鼓轨 14.6 秒；6 轨之和与原鼓轨残差 4%。
+
+**试验（spikes/m7_drumsep.py，参考击点处、大类已知）**
+- ride / crash：比较两轨能量 → 合成 83%、MDB 80%、test 87%（基线 14~20%）
+- ride 声音大量漏进踩镲轨（ride 击点处踩镲轨占比 0.22、ride 轨 0.06），镲帽几乎全在踩镲轨 → 大类仍以 ADTOF 为准
+- 踩镲开/闭/脚踩：合成集可分；真实录音用"击打后 120~300ms 固定窗口的余音比"分不开——密集 16 分踩镲时窗口混入下一击
+- 嗵鼓：合成集主频分得开（86/108/113 Hz）；真实录音嗵鼓样本太少且重叠，各套鼓调音不同，应按曲内相对音高分组
+
+**接入（drumscribe/subdivide.py）**：后处理之后、写 MIDI 之前；DrumSep 6 轨缓存为 drumsep.npy（--reuse-stem 时复用）；
+--no-subdivide 关闭。吊镲类音符按击点附近 ride/crash 能量贴 CY_ride / CY_crash。
+测试套件（tests/results/20261005_2211_m7_cy.json）：吊镲类细分 合成 20% → 76%（镲帽算 ride 则 85%）、
+MDB 14% → 79%；test 88%。大类各项指标与接入前完全相同。输出 test2re4、test3re2 供用户核对。
+
 ## 未解决问题（待评估排期）
 
 - 开/闭镲、嗵鼓音高、ride 与 crash/踩镲的区分（PRD 4.3，用户确认后续必须做）

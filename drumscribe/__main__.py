@@ -1,6 +1,6 @@
 """命令行入口：python -m drumscribe 歌曲.mp3 [-o 输出目录]
 
-流程：分轨（drums.wav）→ 转写（混音+3×鼓轨）→ 测速与小节网格 → 量化 → 后处理 → 写 MIDI（drums.mid）
+流程：分轨（drums.wav）→ 转写（混音+3×鼓轨）→ 节拍与小节网格 → 量化 → 后处理 → 细分（DrumSep）→ 写 MIDI（drums.mid）
 """
 import argparse
 import json
@@ -15,6 +15,7 @@ from .audio import load_audio, save_wav
 from .grid import build_grid
 from .midi import write_drum_midi
 from .postprocess import postprocess
+from .subdivide import load_or_separate, subdivide
 from .score import quantize
 from .separate import load_separator, separate_drums
 from .transcribe import SAMPLERATE, build_input, load_transcriber, transcribe
@@ -26,6 +27,7 @@ def main(argv=None):
     parser.add_argument("-o", "--out", type=Path, default=Path("output"), help="输出目录（默认 ./output）")
     parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有 drums.wav 时跳过分轨")
     parser.add_argument("--no-post", action="store_true", help="跳过后处理（用于对比）")
+    parser.add_argument("--no-subdivide", action="store_true", help="跳过镲片/嗵鼓细分（不运行 DrumSep）")
     parser.add_argument("--cpu", action="store_true", help="强制使用 CPU")
     args = parser.parse_args(argv)
 
@@ -79,6 +81,10 @@ def main(argv=None):
              f"95 分位 {stats['dev_p95_ms']:.1f} ms）")
     if not args.no_post:
         notes = postprocess(notes, hits, grid)
+    if not args.no_subdivide:
+        log.info("  细分：DrumSep 鼓件分离……")
+        stems = load_or_separate(drums_path, song_dir / "drumsep.npy", device, args.reuse_stem)
+        notes = subdivide(notes, grid, stems)
     midi_path = song_dir / "drums.mid"
     bars = write_drum_midi(notes, grid, midi_path)
     log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")
