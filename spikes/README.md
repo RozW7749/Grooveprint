@@ -15,5 +15,8 @@
 | `m7_hh_rules.py` | 在 MDB 上搜索踩镲细分阈值规则，test 独立验证 | M7 |
 | `m7_boundary.py` | 用 DrumSep 踩镲轨能量比修正"踩镲 / 吊镲类"边界，按门槛统计改对改错 | M7 |
 | `m7_timbre.py` | 高频频谱平坦度 / 集中度区分开镲、ride、crash | M7 |
+| `m7_cluster.py` | 歌内按音色聚类镲片类音符，看各组真实构成（方案 C 起点） | M7 边界 |
+| `m7_selftrain.py` | 按演奏角色挑种子做歌内自学习，及单类判别初版 | M7 边界 |
+| `m7_oneclass.py` | 歌内单类判别（踩镲音色范围 + crash 角色保护），test2 / test / MDB 验证 | M7 边界 |
 
 运行方式（项目目录下）：`python spikes/<脚本> ...`，参数见各脚本开头说明。

@@ -42,7 +42,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\musescore_check.py output\�
               [postprocess] 易混同格二选一（踩镲/吊镲、军鼓/嗵鼓）、按节奏型补吊镲/删孤立弱音、
                             双手 16 分踩镲时军鼓格去踩镲、每格最多两个手部音符
                      │
-              [subdivide] DrumSep 6 轨（旁路）→ 吊镲类分 ride / crash（踩镲、嗵鼓细分开发中）
+              [subdivide] DrumSep 6 轨（旁路）→ 踩镲/吊镲边界修正（歌内音色）、吊镲类分 ride / crash（踩镲开闭、嗵鼓细分开发中）
                      │
               [midi] → drums.mid
 ```
@@ -78,5 +78,5 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\evaluate.py 参考谱.mscz 
 
 - 只有 16 分网格：三连音、摇摆（爵士、shuffle）会被量化变形
 - 速度可能出现半速/倍速歧义（如快速爵士、速度金属）
-- 吊镲类已分 ride / crash（约 80%）；踩镲开/闭/脚踩、嗵鼓音高尚未区分
+- 吊镲类已分 ride / crash（约 90%），被误判为吊镲的开镲按本曲踩镲音色改回；踩镲开/闭/脚踩、嗵鼓音高尚未区分
 - 嗵鼓误报较多；踩镲有零散漏/多；脚踩闭镲记为手打踩镲（见 log.md）

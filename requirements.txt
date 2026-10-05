@@ -25,3 +25,4 @@ beat-this @ git+https://github.com/CPJKU/beat_this.git@b95c8ab0c58c2d9fcfd40508a
 #   （sha256 d2a4aa53eb584d21eead358a4e66d1882ad182911be018f052b5da73be9096d0）
 #   https://huggingface.co/Politrees/UVR_resources/resolve/main/models/MDX23C/config_drumsep_mdx23c.yaml
 pyyaml==6.0.3
+scikit-learn==1.9.1   # 歌内踩镲/吊镲边界（Ledoit-Wolf 协方差，运行时按曲拟合，不训练模型）

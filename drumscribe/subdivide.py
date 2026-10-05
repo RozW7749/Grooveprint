@@ -4,11 +4,17 @@
 - 吊镲类 ride / crash：比较击点附近 ride 轨与 crash 轨的能量（spikes/m7_drumsep.py：合成 83%、MDB 80%、test 87%，
   接入前全记为 crash，14~20%）。不用 DrumSep 判"踩镲还是吊镲"：ride 的声音大量漏进踩镲轨（ride 击点处踩镲轨能量
   占比 0.22，ride 轨仅 0.06），镲帽几乎全在踩镲轨。
+- 踩镲 / 吊镲类边界（歌内单类判别，spikes/m7_oneclass.py）：ADTOF 常把开镲判成吊镲类（test2 开镲 316 个中 117 个）。
+  每首歌用"明确的踩镲"作样本描出本曲踩镲的音色范围，范围内的吊镲类音符改回开镲；crash 典型角色（小节第一拍
+  且与底鼓同格）不动。三类（踩镲 / ride / crash）正确率：test2 66%→87%，test 98%→98%，MDB 90.2%→90.5%（无一首变差）。
 待开发：踩镲开/闭/脚踩、嗵鼓高/中/落地（见 log.md）。
 """
 import logging
 
 import numpy as np
+from sklearn.covariance import LedoitWolf
+from sklearn.model_selection import KFold
+from sklearn.preprocessing import StandardScaler
 
 from .drumsep import STEMS
 from .grid import Grid
@@ -38,6 +44,8 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False)
         margin[id(n)] = float(np.log((_energy(mono["ride"], t) + 1e-9) / (_energy(mono["crash"], t) + 1e-9)))
         n.sub = "CY_ride" if margin[id(n)] > 0 else "CY_crash"
     _ride_crash_context(cy, margin, grid.slots_per_bar)
+    notes = _hh_boundary(notes, grid, mono)
+    cy = [n for n in notes if n.cls == "CY"]
     counts = {s: sum(n.sub == s for n in cy) for s in ("CY_ride", "CY_crash")}
     log.info(f"  细分 吊镲类：ride {counts['CY_ride']}，crash {counts['CY_crash']}")
     if no_ride:
@@ -70,6 +78,76 @@ def _ride_crash_context(cy, margin, spb):
             n.sub = "CY_crash" if downbeat and strong_crash else "CY_ride"
         elif downbeat or strong_crash:
             n.sub = "CY_crash"
+
+
+N_FFT = 2048
+FREQS = np.fft.rfftfreq(N_FFT, 1 / SR)
+EDGES = np.geomspace(2000, 16000, 13)     # 2~16kHz 分 12 个对数频带
+SEED_HH_SHARE = 0.8      # 踩镲样本：当前为踩镲，且踩镲轨占镲片三轨能量 ≥ 80%
+MIN_SEEDS = 30           # 样本太少则不做（短曲、几乎不用踩镲的曲子）
+SEED_PCT = 95            # 边界 = 样本自身距离（五折交叉）的 95% 分位
+
+
+def _timbre(cym, mono, t, t_next):
+    """音色特征：镲片三轨之和的高频频谱形状（12 带对数能量减均值）、余音比、三轨能量占比。"""
+    i = int((t + 0.005) * SR)
+    seg = cym[i:i + N_FFT]
+    if len(seg) < N_FFT:
+        return None
+    p = np.abs(np.fft.rfft(seg * np.hanning(N_FFT))) ** 2
+    bands = np.log([p[(FREQS >= a) & (FREQS < b)].sum() + 1e-12 for a, b in zip(EDGES[:-1], EDGES[1:])])
+
+    def rms(x, a, b):
+        s = x[max(int(a * SR), 0):max(int(b * SR), 0)]
+        return float(np.sqrt(np.mean(s ** 2))) if len(s) else 0.0
+    att = rms(cym, t - 0.005, t + 0.04) + 1e-9
+    end = min(t + 0.19, t_next - 0.01)
+    decay = rms(cym, t + 0.04, end) / att if end - (t + 0.04) >= 0.03 else 0.5
+    e = [rms(mono[k], t - 0.005, t + 0.06) for k in ("hh", "ride", "crash")]
+    tot = sum(e) + 1e-9
+    return np.concatenate([bands - bands.mean(), [np.log(decay + 1e-3)], np.array(e) / tot])
+
+
+def _hh_boundary(notes, grid, mono):
+    """吊镲类 → 开镲：音色落在本曲踩镲范围内（Ledoit-Wolf 协方差的马氏距离）、且不是 crash 角色。
+    crash 角色不看 crash 轨占比：test2 中 DrumSep 把多数真 crash 的能量分到了踩镲轨。
+    改回的记为开镲：test2 中改回的 87 个踩镲有 85 个是开镲（有余音才会被当成吊镲）。"""
+    spb = grid.slots_per_bar
+    by_slot = {}
+    for n in notes:
+        by_slot.setdefault(n.slot, []).append(n)
+    slots = sorted(s for s, ns in by_slot.items() if any(n.cls in ("HH", "CY") for n in ns))
+    cym = mono["hh"] + mono["ride"] + mono["crash"]
+    feats, kinds = [], []                  # kinds：每个有效格的 (是否样本, 可改的吊镲类音符或 None)
+    for k, s in enumerate(slots):
+        t = grid.slot_time(s)
+        t_next = grid.slot_time(slots[k + 1]) if k + 1 < len(slots) else t + 1
+        f = _timbre(cym, mono, t, t_next)
+        if f is None:
+            continue
+        cls = {n.cls for n in by_slot[s]}
+        cy = next((n for n in by_slot[s] if n.cls == "CY"), None)
+        crash_role = s % spb == 0 and "BD" in cls
+        feats.append(f)
+        kinds.append(("CY" not in cls and f[-3] >= SEED_HH_SHARE,
+                      cy if cy and "HH" not in cls and not crash_role else None))
+    seeds = np.array([i for i, (seed, _) in enumerate(kinds) if seed])
+    if len(seeds) < MIN_SEEDS:
+        log.info(f"  细分 踩镲/吊镲边界：踩镲样本 {len(seeds)} 个，不足 {MIN_SEEDS}，跳过")
+        return notes
+    X = StandardScaler().fit_transform(np.array(feats))
+    cv_d = np.empty(len(seeds))            # 五折交叉：样本不参与给自己定边界
+    for tr, te in KFold(5, shuffle=True, random_state=0).split(seeds):
+        cv_d[te] = LedoitWolf().fit(X[seeds[tr]]).mahalanobis(X[seeds[te]])
+    d = LedoitWolf().fit(X[seeds]).mahalanobis(X)
+    thr = np.percentile(cv_d, SEED_PCT)
+    changed = 0
+    for i, (_, n) in enumerate(kinds):
+        if n is not None and d[i] <= thr:
+            n.cls, n.sub = "HH", "HH_open"
+            changed += 1
+    log.info(f"  细分 踩镲/吊镲边界：踩镲样本 {len(seeds)} 个，吊镲类改回开镲 {changed} 个")
+    return notes
 
 
 def load_or_separate(drums_path, cache_path, device, reuse: bool) -> dict:
