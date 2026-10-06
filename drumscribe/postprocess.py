@@ -173,11 +173,14 @@ def _neighbor_votes(present, bars_with_notes, bar, pos, cls, spb):
     return votes, total
 
 
-def pattern_fill(notes, ctx, classes=("CY",), ratio=0.5, need=3):
-    """补音：某格激活略低于门槛（≥ 门槛 × ratio），但前后小节同一位置多数都有该鼓件 → 补上。
+def pattern_fill(notes, ctx, classes=("CY",), ratio=0.5, need=2):
+    """补音：某格激活略低于门槛（≥ 门槛 × ratio），但前后相似小节同一位置多数都有该鼓件 → 补上。
 
     test 上漏掉的 ride 激活中位 0.25（门槛 0.30），而真正空的格 95% 低于 0.09，区分明显：补回 20、误报 1。
     踩镲不补：两种分布重叠多，test 上补回 12 却多出 30 个误报。
+    票数：≥ need 且不少于参与比较小节数的一半。初版要求 ≥3 票过严：test3 第 39、47、50 等小节第 4 拍
+    军鼓下的 ride 多处漏掉，相邻小节自己也常漏，凑不够 3 票（用户精听指出）；放宽后 test 再补回 23、误报 +2。
+    范围试过扩到全曲相似小节，不如前后 2 小节（spikes 见 log.md）。
     """
     spb = ctx.spb
     present = {(n.slot, n.cls) for n in notes}
@@ -191,7 +194,7 @@ def pattern_fill(notes, ctx, classes=("CY",), ratio=0.5, need=3):
                 if (slot, cls) in present or (slot, CONFUSABLE[cls]) in present:
                     continue
                 votes, total = _neighbor_votes(present, bars, bar, pos, cls, spb)
-                if total >= need and votes >= need:
+                if votes >= need and 2 * votes >= total:
                     a = ctx.hits.activation_near(cls, ctx.slot_time(slot))
                     if a >= ratio * THRESHOLD[cls]:
                         added.append(Note(slot, cls, a))

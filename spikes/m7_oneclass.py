@@ -25,7 +25,34 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "spikes"))
 sys.path.insert(0, str(ROOT / "tests"))
-from m7_cluster import features  # noqa: E402
+from m7_cluster import EDGES, FREQS, N_FFT, SR, features  # noqa: E402
+
+FEAT = sys.argv[1] if len(sys.argv) > 1 else "tot"     # tot = 总能量特征；inc = 只看击点新增部分
+
+
+def features_inc(cym, stems, t, t_next):
+    """新增部分的音色特征：击点后频谱减击点前频谱（负值截为 0）、新增能量的余音比、三轨新增能量占比。
+    前一记 crash 的余音会主导总能量特征（test3 第 84~100 小节每小节第 4 拍 crash，其后踩镲全被算到踩镲范围之外）。"""
+    i = int((t + 0.005) * SR)
+    j = i - N_FFT - int(0.01 * SR)
+    if j < 0 or i + N_FFT > len(cym):
+        return None
+    win = np.hanning(N_FFT)
+    post = np.abs(np.fft.rfft(cym[i:i + N_FFT] * win)) ** 2
+    pre = np.abs(np.fft.rfft(cym[j:j + N_FFT] * win)) ** 2
+    p = np.maximum(post - pre, 0)
+    bands = np.log([p[(FREQS >= a) & (FREQS < b)].sum() + 1e-12 for a, b in zip(EDGES[:-1], EDGES[1:])])
+
+    def pw(x, a, b):
+        s = x[max(int(a * SR), 0):max(int(b * SR), 0)]
+        return float(np.mean(s ** 2)) if len(s) else 0.0
+    base = pw(cym, t - 0.07, t - 0.025)
+    att = max(pw(cym, t - 0.005, t + 0.04) - base, 0) + 1e-12
+    end = min(t + 0.19, t_next - 0.01)
+    decay = (max(pw(cym, t + 0.04, end) - base, 0) / att) ** 0.5 if end - (t + 0.04) >= 0.03 else 0.5
+    e = {k: max(pw(stems[k], t - 0.02, t + 0.05) - pw(stems[k], t - 0.07, t - 0.025), 0) for k in ("hh", "ride", "crash")}
+    tot = sum(e.values()) + 1e-12
+    return np.concatenate([bands - bands.mean(), [np.log(decay + 1e-3), e["hh"] / tot, e["ride"] / tot, e["crash"] / tot]])
 from drumscribe.drumsep import STEMS  # noqa: E402
 from drumscribe.evaluate import gm_events_to_subs  # noqa: E402
 from drumscribe.kit import FAMILY_OF, GM_TO_SUB  # noqa: E402
@@ -66,7 +93,7 @@ def process(out_dir, ref):
     rows = []
     for k, (t, downbeat, subs) in enumerate(notes):
         t_next = notes[k + 1][0] if k + 1 < len(notes) else t + 1
-        f = features(cym, stems, t, t_next)
+        f = (features_inc if FEAT == "inc" else features)(cym, stems, t, t_next)
         if f is None:
             continue
         cur = LABEL(sorted(s for s in subs if FAMILY_OF[s] in ("HH", "CY"))[0])

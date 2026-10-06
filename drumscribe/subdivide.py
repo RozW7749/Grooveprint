@@ -1,13 +1,14 @@
 """细分（M7）：用 DrumSep 6 轨给已识别的音符贴细分类别。大类仍以 ADTOF 为准（旁路设计）。
 
 已启用：
-- 吊镲类 ride / crash：比较击点附近 ride 轨与 crash 轨的能量（spikes/m7_drumsep.py：合成 83%、MDB 80%、test 87%，
+- 吊镲类 ride / crash：比较击点新增的 ride 轨与 crash 轨能量（spikes/m7_drumsep.py：合成 83%、MDB 80%、test 87%，
   接入前全记为 crash，14~20%）。不用 DrumSep 判"踩镲还是吊镲"：ride 的声音大量漏进踩镲轨（ride 击点处踩镲轨能量
   占比 0.22，ride 轨仅 0.06），镲帽几乎全在踩镲轨。
 - 踩镲 / 吊镲类边界（歌内单类判别，spikes/m7_oneclass.py）：ADTOF 常把开镲判成吊镲类（test2 开镲 316 个中 117 个）。
   每首歌用"明确的踩镲"作样本描出本曲踩镲的音色范围，范围内的吊镲类音符改回开镲；crash 典型角色（小节第一拍
   且与底鼓同格）不动。三类（踩镲 / ride / crash）正确率：test2 66%→87%，test 98%→98%，MDB 90.2%→90.5%（无一首变差）。
-待开发：踩镲开/闭/脚踩、嗵鼓高/中/落地（见 log.md）。
+- 踩镲开 / 闭：余音比 + 开镲段落 / 重音开镲（见 _hh_open）
+待开发：脚踩踩镲、嗵鼓高/中/落地（见 log.md）。
 """
 import logging
 
@@ -23,13 +24,25 @@ from .score import Note
 log = logging.getLogger(__name__)
 
 SR = 44100
-WINDOW = (-0.02, 0.06)          # 击点附近的能量窗口（秒）：量化后的格点时间与真实击点相差多在 ±15ms 内
+POST = (-0.02, 0.05)            # 击点后窗口（秒，相对格点时间）：量化后的格点时间与真实击点相差多在 ±15ms 内
+PRE = (-0.07, -0.025)           # 击点前窗口：前一击的余音
 
 
-def _energy(sig, t):
-    i, j = int((t + WINDOW[0]) * SR), int((t + WINDOW[1]) * SR)
-    seg = sig[max(i, 0):max(j, 0)]
-    return float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
+def _power(sig, a, b):
+    seg = sig[max(int(a * SR), 0):max(int(b * SR), 0)]
+    return float(np.mean(seg ** 2)) if len(seg) else 0.0
+
+
+def _ride_crash_margin(mono, t):
+    """log(ride/crash)（振幅尺度）：>0 偏 ride。只比较击点带来的新增能量（击点后减击点前）：
+    前一记 crash 的余音长且响，比较总能量时其后约一小节的 ride 都会被判成 crash（test3 第 58 小节，用户指出）。
+    新增量相对总量可忽略时比值趋于 0，交给上下文规则；比值上限约 ±1.96。
+    ride/crash 正确率（spikes/m7_ridecrash.py）：合成 96.2→98.6%，MDB 90.7→93.1%，test 96.2→95.8%（含加花规则）。"""
+    post = {k: _power(mono[k], t + POST[0], t + POST[1]) for k in ("ride", "crash")}
+    pre = {k: _power(mono[k], t + PRE[0], t + PRE[1]) for k in ("ride", "crash")}
+    inc = {k: max(post[k] - pre[k], 0.0) for k in post}
+    eps = 0.02 * (post["ride"] + post["crash"]) + 1e-18
+    return 0.5 * float(np.log((inc["ride"] + eps) / (inc["crash"] + eps)))
 
 
 def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False) -> list[Note]:
@@ -40,11 +53,11 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False)
     cy = [n for n in notes if n.cls == "CY"]
     margin = {}                                   # log(ride 能量 / crash 能量)：>0 偏 ride
     for n in cy:
-        t = grid.slot_time(n.slot)
-        margin[id(n)] = float(np.log((_energy(mono["ride"], t) + 1e-9) / (_energy(mono["crash"], t) + 1e-9)))
+        margin[id(n)] = _ride_crash_margin(mono, grid.slot_time(n.slot))
         n.sub = "CY_ride" if margin[id(n)] > 0 else "CY_crash"
     _ride_crash_context(cy, margin, grid.slots_per_bar)
     notes = _hh_boundary(notes, grid, mono)
+    _hh_open(notes, grid, mono)
     cy = [n for n in notes if n.cls == "CY"]
     counts = {s: sum(n.sub == s for n in cy) for s in ("CY_ride", "CY_crash")}
     log.info(f"  细分 吊镲类：ride {counts['CY_ride']}，crash {counts['CY_crash']}")
@@ -58,6 +71,7 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False)
 
 DENSE_PER_BAR = 3        # 前后 1 小节内平均每小节 ≥3 个吊镲类音符 → 计时（多为 ride）
 STRONG_CRASH = 1.0       # log(ride/crash) < -1（crash 轨能量是 ride 轨的 e 倍以上）视为"明显像 crash"
+ACCENT_CRASH = 1.6       # 计时段中 log(ride/crash) < -1.6 → crash 加花（不限小节第一拍）
 
 
 def _ride_crash_context(cy, margin, spb):
@@ -66,6 +80,8 @@ def _ride_crash_context(cy, margin, spb):
     - 密集（计时）：前后 1 小节内平均每小节 ≥ DENSE_PER_BAR 个 → ride；
       但小节第一拍上明显像 crash 的保留 crash（计时段开头的重音）
     - 稀疏：落在小节第一拍、或明显像 crash → crash；其余按能量
+    - 计时段中的 crash 加花（test3 第 124 小节起 ride 节奏型里换 crash，用户指出）：新增能量非常像 crash
+      （< -ACCENT_CRASH）时不论位置都判 crash
     注意：用 crash 计时的打法（摇滚副歌常见）会被判为 ride，需在测试套件上衡量得失。
     """
     slots = np.array([n.slot for n in cy])
@@ -75,7 +91,8 @@ def _ride_crash_context(cy, margin, spb):
         downbeat = n.slot % spb == 0
         strong_crash = margin[id(n)] < -STRONG_CRASH
         if dense:
-            n.sub = "CY_crash" if downbeat and strong_crash else "CY_ride"
+            accent = margin[id(n)] < -ACCENT_CRASH
+            n.sub = "CY_crash" if (downbeat and strong_crash) or accent else "CY_ride"
         elif downbeat or strong_crash:
             n.sub = "CY_crash"
 
@@ -148,6 +165,63 @@ def _hh_boundary(notes, grid, mono):
             changed += 1
     log.info(f"  细分 踩镲/吊镲边界：踩镲样本 {len(seeds)} 个，吊镲类改回开镲 {changed} 个")
     return notes
+
+
+OPEN_DECAY = 0.8         # 开镲段落：余音比门槛
+OPEN_MIN_REL = 0.5       # 参与段落统计的踩镲：起音 ≥ 本曲踩镲中位数的一半（太弱的多为其他镲片串入踩镲轨）
+ACCENT_DECAY = 0.9       # 段落外的单个开镲（重音开镲）：余音比门槛
+ACCENT_REL = 2.0         # 且起音 ≥ 本曲中位数的 2 倍
+
+
+def _rms(x, a, b):
+    seg = x[max(int(a * SR), 0):max(int(b * SR), 0)]
+    return float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
+
+
+def _hh_open(notes, grid, mono):
+    """踩镲开 / 闭（spikes/m7_hhopen.py）。余音比 = 起音后 30ms 到下一次镲片类击打之前（最长 180ms）/ 起音，取自踩镲轨。
+    单看余音比误报多（test 上标为开镲的仅约 1/3 是真开镲：闭镲也常有长余音），故按演奏习惯分两种：
+    - 开镲段落：本小节与前或后一小节合计，可靠踩镲中余音长的 ≥ 2/3 且 ≥ 3 个 → 本小节踩镲全记开镲
+      （test2 几乎全曲开镲；test3 第 84~100 小节，用户指出）
+    - 段落外：余音很长且明显重击的单个音记开镲（test3 第 61、67、71 小节，用户指出）
+    踩镲细类正确率：test2 8%→92%，test 94%→99%，MDB 91%→91%（找回约 1/4 开镲，不增加总错误）。"""
+    spb = grid.slots_per_bar
+    cym_slots = sorted({n.slot for n in notes if n.cls in ("HH", "CY")})
+    nxt = dict(zip(cym_slots, cym_slots[1:]))
+    hh = [n for n in notes if n.cls == "HH"]       # 含边界判别改回的开镲：参与段落统计
+    if not hh:
+        return
+    rows = []
+    for n in hh:
+        t = grid.slot_time(n.slot)
+        t_next = grid.slot_time(nxt[n.slot]) if n.slot in nxt else t + 1
+        att = _rms(mono["hh"], t - 0.005, t + 0.03) + 1e-9
+        end = min(t + 0.18, t_next - 0.01)
+        dec = _rms(mono["hh"], t + 0.03, end) / att if end - (t + 0.03) >= 0.03 else None
+        rows.append((n, dec, att))
+    med = float(np.median([a for _, _, a in rows]))
+    stat = {}                                       # 小节 → (余音长的可靠音符数, 可靠音符数)
+    for n, dec, att in rows:
+        if dec is not None and att >= OPEN_MIN_REL * med:
+            o, k = stat.get(n.slot // spb, (0, 0))
+            stat[n.slot // spb] = (o + (dec >= OPEN_DECAY), k + 1)
+    sections = set()
+    for b, (o, k) in stat.items():
+        for nb in (b - 1, b + 1):
+            o2, k2 = stat.get(nb, (0, 0))
+            if o + o2 >= 3 and 3 * (o + o2) >= 2 * (k + k2):
+                sections.add(b)
+    n_sec = n_acc = 0
+    for n, dec, att in rows:
+        if n.sub == "HH_open":
+            continue
+        if n.slot // spb in sections:
+            n.sub = "HH_open"
+            n_sec += 1
+        elif dec is not None and dec >= ACCENT_DECAY and att >= ACCENT_REL * med:
+            n.sub = "HH_open"
+            n_acc += 1
+    log.info(f"  细分 踩镲开/闭：开镲段落 {len(sections)} 小节（{n_sec} 个），重音开镲 {n_acc} 个")
 
 
 def load_or_separate(drums_path, cache_path, device, reuse: bool) -> dict:
