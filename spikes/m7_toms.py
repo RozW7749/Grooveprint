@@ -33,6 +33,7 @@ MIN_GAP = float(sys.argv[1]) if len(sys.argv) > 1 else 2.0
 MIN_SHARE = float(sys.argv[2]) if len(sys.argv) > 2 else 0.05
 PEAK = sys.argv[3] if len(sys.argv) > 3 else "low"
 FLOOR_HZ = float(sys.argv[4]) if len(sys.argv) > 4 else 97.0
+GROUP = sys.argv[5] if len(sys.argv) > 5 else "dp"
 
 
 def pitch(toms, t, t_next):
@@ -89,8 +90,13 @@ def song(out_dir, ref):
     if not rows:
         return rows, 0
     semis = [12 * np.log2(r["f"] / 100) for r in rows]
-    lab, k = group(semis)
-    centers = [np.median([x for x, g in zip(semis, lab) if g == j]) for j in range(k)]
+    if GROUP == "dp":       # 正式代码中的一维最优分割（drumscribe/subdivide.py）
+        from drumscribe.subdivide import _tom_groups
+        lab, centers = _tom_groups(semis)
+        k = len(centers)
+    else:
+        lab, k = group(semis)
+        centers = [np.median([x for x, g in zip(semis, lab) if g == j]) for j in range(k)]
     floor = lambda j: 100 * 2 ** (centers[j] / 12) < FLOOR_HZ
     if k == 3:
         names = NAMES[3]
@@ -137,11 +143,11 @@ def main():
         ok, n = show(f"MDB {name}", rows, k, verbose=any(r["truth"] for r in rows))
         tot["B_ok"] += ok
         tot["B_n"] += n
-    ana = json.loads((ROOT / "output/test2re10/analysis.json").read_text(encoding="utf-8"))
-    rows, k = song(ROOT / "output/test2re10",
+    ana = json.loads((ROOT / "output/test2re12/analysis.json").read_text(encoding="utf-8"))
+    rows, k = song(ROOT / "output/test2re12",
                    gm_events_to_subs(midi_events(ROOT / "tests/references/test2_reference.mid", ana["bar_start"])))
     show("test2", rows, k)
-    rows, k = song(ROOT / "output/regress_b2/test",
+    rows, k = song(ROOT / "output/regress_m8/test",
                    gm_events_to_subs(midi_events(ROOT / "output/test/m2/reference.mid", -0.505)))
     show("test", rows, k)
     print(f"\n合计：合成 {tot['A_ok']}/{tot['A_n']}，MDB {tot['B_ok']}/{tot['B_n']}")

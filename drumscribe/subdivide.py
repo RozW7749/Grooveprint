@@ -282,24 +282,39 @@ def _tom_f0(toms, t, t_next):
 
 
 def _tom_groups(semis):
-    """曲内音高（半音）一维聚类：依次试 3、2 组，取第一个满足间隔与占比条件的；否则 1 组。返回组号（0 = 最高）与组中心。"""
-    x = np.array(semis)
+    """曲内音高（半音）一维分组：排序后穷举分割点，取组内平方误差最小的分法（k = 3、2）；依次检查相邻组中心
+    （中位数）差 ≥ TOM_MIN_GAP、每组 ≥ TOM_MIN_SHARE，取第一个满足的，否则 1 组。返回组号（0 = 最高）与组中心。
+    初版用百分位初始化的 k-means：落地嗵占一半以上时前两个初始中心都落在落地嗵里，收敛成"落地嗵拆两组 + 中高嗵合一组"，
+    再因间隔不足退回 2 组（test3，用户指出高嗵未区分）。"""
+    x = np.sort(np.array(semis))
+    n = len(x)
+    c1, c2 = np.concatenate([[0], np.cumsum(x)]), np.concatenate([[0], np.cumsum(x ** 2)])
+    sse = lambda a, b: c2[b] - c2[a] - (c1[b] - c1[a]) ** 2 / (b - a)       # x[a:b] 的组内平方误差
+    order = np.argsort(np.argsort(-np.array(semis), kind="stable"), kind="stable")  # 原顺序 → 降序名次
     for k in (3, 2):
-        if len(x) < 2 * k:
+        if n < 2 * k:
             continue
-        centers = np.percentile(x, np.linspace(10, 90, k))
-        for _ in range(30):
-            lab = np.argmin(np.abs(x[:, None] - centers[None]), axis=1)
-            new = np.array([np.median(x[lab == j]) if np.any(lab == j) else centers[j] for j in range(k)])
-            if np.allclose(new, centers):
-                break
-            centers = new
-        order = np.argsort(-centers)
-        share = np.array([np.mean(lab == j) for j in order])
-        if np.all(np.diff(-centers[order]) >= TOM_MIN_GAP) and np.all(share >= TOM_MIN_SHARE):
-            rank = {j: r for r, j in enumerate(order)}
-            return [rank[j] for j in lab], list(centers[order])
-    return [0] * len(x), [float(np.median(x))]
+        best = None
+        if k == 3:
+            for i in range(1, n - 1):
+                for j in range(i + 1, n):
+                    v = sse(0, i) + sse(i, j) + sse(j, n)
+                    if best is None or v < best[0]:
+                        best = (v, (0, i, j, n))
+        else:
+            for i in range(1, n):
+                v = sse(0, i) + sse(i, n)
+                if best is None or v < best[0]:
+                    best = (v, (0, i, n))
+        cuts = best[1]
+        groups = [x[a:b] for a, b in zip(cuts[:-1], cuts[1:])]               # 升序：低 → 高
+        centers = [float(np.median(g)) for g in groups]
+        if np.all(np.diff(centers) >= TOM_MIN_GAP) and all(len(g) >= TOM_MIN_SHARE * n for g in groups):
+            # 组号 0 = 最高：按降序名次落在哪一段
+            bounds = np.cumsum([len(g) for g in groups[::-1]])
+            lab = [int(np.searchsorted(bounds, r, side="right")) for r in order]
+            return lab, centers[::-1]
+    return [0] * n, [float(np.median(x))]
 
 
 def _tom_pitch(notes, grid, toms):
