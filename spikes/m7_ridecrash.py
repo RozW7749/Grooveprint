@@ -27,6 +27,7 @@ from run_suite import MDB, MDB_SUB, midi_events  # noqa: E402
 
 SR = 44100
 DENSE_PER_BAR = 3
+SIG = float(sys.argv[1]) if len(sys.argv) > 1 else 0.02
 
 
 def est_slots(out_dir):
@@ -50,11 +51,51 @@ def power(x, a, b):
     return float(np.mean(s ** 2)) if len(s) else 0.0
 
 
-def margin(mono, t, mode):
+def margin(mono, t, mode, downbeat=False):
     """log(ride/crash)（振幅尺度，与现行 STRONG_CRASH 同单位）：>0 偏 ride。"""
     if mode == "tot":
         r, c = power(mono["ride"], t - 0.02, t + 0.06), power(mono["crash"], t - 0.02, t + 0.06)
         return 0.5 * np.log((r + 1e-18) / (c + 1e-18))
+    if mode == "incAC":
+        # A + C：C = 新增几乎全在 crash 轨（≥95%）且新增量 ≥ K × ride+crash 总量 → 视为明显 crash
+        #（下限按总量算，前一记 crash 余音大时比值被压小：test3 125.5 比值仅 −1.47）
+        post = {k: power(mono[k], t - 0.02, t + 0.05) for k in ("hh", "ride", "crash")}
+        pre = {k: power(mono[k], t - 0.07, t - 0.025) for k in ("hh", "ride", "crash")}
+        inc = {k: max(post[k] - pre[k], 0.0) for k in post}
+        rc = inc["ride"] + inc["crash"]
+        if downbeat and rc < 0.5 * sum(inc.values()):
+            return margin(mono, t, "tot")
+        if inc["crash"] >= 0.95 * rc and inc["crash"] >= SIG * (post["ride"] + post["crash"]) and rc > 0:
+            return -1.96
+        return margin(mono, t, "inc")
+    if mode in ("incA", "incB"):
+        # 拆开检验：A 只加"新增主要在踩镲轨且在小节第一拍 → 总能量"；B 只把下限改为按新增量计算（新增可忽略 → 0）
+        post = {k: power(mono[k], t - 0.02, t + 0.05) for k in ("hh", "ride", "crash")}
+        pre = {k: power(mono[k], t - 0.07, t - 0.025) for k in ("hh", "ride", "crash")}
+        inc = {k: max(post[k] - pre[k], 0.0) for k in post}
+        rc = inc["ride"] + inc["crash"]
+        if mode == "incA":
+            if downbeat and rc < 0.5 * sum(inc.values()):
+                return margin(mono, t, "tot")
+            return margin(mono, t, "inc")
+        if rc < SIG * (post["ride"] + post["crash"]):
+            return 0.0
+        eps = 0.02 * rc
+        return 0.5 * np.log((inc["ride"] + eps) / (inc["crash"] + eps))
+    if mode == "inc2":
+        # 第二版（用户指出 test3 124.1、125.5）：新增主要在踩镲轨 → 改用总能量（DrumSep 常把 crash 分进踩镲轨）；
+        # 下限按新增量本身算（按总量算时，前一记 crash 的余音会把比值压小）；新增整体可忽略 → 0
+        post = {k: power(mono[k], t - 0.02, t + 0.05) for k in ("hh", "ride", "crash")}
+        pre = {k: power(mono[k], t - 0.07, t - 0.025) for k in ("hh", "ride", "crash")}
+        inc = {k: max(post[k] - pre[k], 0.0) for k in post}
+        total_inc = sum(inc.values())
+        if total_inc < SIG * sum(post.values()):
+            return 0.0
+        rc = inc["ride"] + inc["crash"]
+        if rc < 0.5 * total_inc:
+            return margin(mono, t, "tot")
+        eps = 0.02 * rc
+        return 0.5 * np.log((inc["ride"] + eps) / (inc["crash"] + eps))
     post = {k: power(mono[k], t - 0.02, t + 0.05) for k in ("ride", "crash")}
     pre = {k: power(mono[k], t - 0.07, t - 0.025) for k in ("ride", "crash")}
     inc = {k: max(post[k] - pre[k], 0.0) for k in post}
@@ -88,8 +129,7 @@ def truth_at(ref, t, tol=0.05):
 
 # （指标, 规则, 加花门槛）：加花门槛只用于密集段落中非小节第一拍的音符；稀疏段与小节第一拍沿用 STRONG_CRASH = 1.0
 # 注意 inc 的比值因 eps 上限约 ±1.96
-VARIANTS = [("tot", "cur", None), ("inc", "cur", None), ("inc", "acc", 1.3), ("inc", "acc", 1.5), ("inc", "acc", 1.7),
-            ("inc", "acc", 1.85)]
+VARIANTS = [("inc", "acc", 1.6), ("incA", "acc", 1.6), ("incAC", "acc", 1.6)]
 
 
 def song(out_dir, ref):
@@ -101,7 +141,7 @@ def song(out_dir, ref):
     cy = [(t, None) for _, t in cy]
     res = {}
     for mode, rule, accent in VARIANTS:
-        m = [margin(mono, t, mode) for t, _ in cy]
+        m = [margin(mono, t, mode, s % spb == 0) for (t, _), (s, _) in zip(cy, slots)]
         pred = label(slots, m, spb, rule, accent)
         res[(mode, rule, accent)] = Counter((truth_at(ref, t), p) for (t, _), p in zip(cy, pred))
     return res

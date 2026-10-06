@@ -33,14 +33,18 @@ def _power(sig, a, b):
     return float(np.mean(seg ** 2)) if len(seg) else 0.0
 
 
-def _ride_crash_margin(mono, t):
+def _ride_crash_margin(mono, t, downbeat):
     """log(ride/crash)（振幅尺度）：>0 偏 ride。只比较击点带来的新增能量（击点后减击点前）：
     前一记 crash 的余音长且响，比较总能量时其后约一小节的 ride 都会被判成 crash（test3 第 58 小节，用户指出）。
     新增量相对总量可忽略时比值趋于 0，交给上下文规则；比值上限约 ±1.96。
-    ride/crash 正确率（spikes/m7_ridecrash.py）：合成 96.2→98.6%，MDB 90.7→93.1%，test 96.2→95.8%（含加花规则）。"""
-    post = {k: _power(mono[k], t + POST[0], t + POST[1]) for k in ("ride", "crash")}
-    pre = {k: _power(mono[k], t + PRE[0], t + PRE[1]) for k in ("ride", "crash")}
+    例外：小节第一拍上新增能量主要落在踩镲轨时改用总能量——DrumSep 常把 crash 分进踩镲轨，
+    此时 ride/crash 两轨新增为 0，会被上下文判成 ride（test3 第 124 小节第 1 拍，用户指出）。
+    ride/crash 正确率（spikes/m7_ridecrash.py）：合成 96.4→99.3%，MDB 90.9→93.3%，test 96.2→96.2%。"""
+    post = {k: _power(mono[k], t + POST[0], t + POST[1]) for k in ("hh", "ride", "crash")}
+    pre = {k: _power(mono[k], t + PRE[0], t + PRE[1]) for k in ("hh", "ride", "crash")}
     inc = {k: max(post[k] - pre[k], 0.0) for k in post}
+    if downbeat and inc["ride"] + inc["crash"] < 0.5 * sum(inc.values()):
+        return 0.5 * float(np.log((post["ride"] + 1e-18) / (post["crash"] + 1e-18)))
     eps = 0.02 * (post["ride"] + post["crash"]) + 1e-18
     return 0.5 * float(np.log((inc["ride"] + eps) / (inc["crash"] + eps)))
 
@@ -49,15 +53,18 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False)
     """no_ride：用户确认本曲没有 ride 时，判为 ride 的计时镲片一律改记为开镲（踩镲大类）。
     test2 的半开踩镲计时，ADTOF、DrumSep 踩镲轨能量比、高频平坦度都把它当成吊镲类（音色接近 ride），
     仅凭音频无法可靠区分，故交给用户这一首歌级的判断。"""
-    mono = {k: (v.mean(0) if v.ndim == 2 else v).astype(np.float32) for k, v in stems.items()}
+    # 只取用到的三条镲片轨；缓存为 float16，先转 float32 再求和（float16 直接求平均很慢：test3 2.5 秒 → 约 0.1 秒）
+    mono = {k: (0.5 * (v[0].astype(np.float32) + v[1].astype(np.float32)) if v.ndim == 2 else v.astype(np.float32))
+            for k, v in stems.items() if k in ("hh", "ride", "crash")}
     cy = [n for n in notes if n.cls == "CY"]
     margin = {}                                   # log(ride 能量 / crash 能量)：>0 偏 ride
     for n in cy:
-        margin[id(n)] = _ride_crash_margin(mono, grid.slot_time(n.slot))
+        margin[id(n)] = _ride_crash_margin(mono, grid.slot_time(n.slot), n.slot % grid.slots_per_bar == 0)
         n.sub = "CY_ride" if margin[id(n)] > 0 else "CY_crash"
     _ride_crash_context(cy, margin, grid.slots_per_bar)
     notes = _hh_boundary(notes, grid, mono)
-    _hh_open(notes, grid, mono)
+    sections = _hh_open(notes, grid, mono)
+    notes = _open_section_cymbals(notes, grid, mono, sections)
     cy = [n for n in notes if n.cls == "CY"]
     counts = {s: sum(n.sub == s for n in cy) for s in ("CY_ride", "CY_crash")}
     log.info(f"  细分 吊镲类：ride {counts['CY_ride']}，crash {counts['CY_crash']}")
@@ -190,7 +197,7 @@ def _hh_open(notes, grid, mono):
     nxt = dict(zip(cym_slots, cym_slots[1:]))
     hh = [n for n in notes if n.cls == "HH"]       # 含边界判别改回的开镲：参与段落统计
     if not hh:
-        return
+        return set()
     rows = []
     for n in hh:
         t = grid.slot_time(n.slot)
@@ -222,6 +229,34 @@ def _hh_open(notes, grid, mono):
             n.sub = "HH_open"
             n_acc += 1
     log.info(f"  细分 踩镲开/闭：开镲段落 {len(sections)} 小节（{n_sec} 个），重音开镲 {n_acc} 个")
+    return sections
+
+
+def _open_section_cymbals(notes, grid, mono, sections):
+    """方案 B（演奏角色）：开镲段落中由开镲计时，crash 多在乐句边界（小节第一拍）。段落内（含相邻小节）不在小节第一拍、
+    且击点新增能量主要在踩镲轨或新增可忽略的吊镲类音符 → 开镲（同格已有踩镲时去掉该吊镲音符）。
+    真 crash 在这些位置的新增能量都在 ride/crash 轨（test2 4 个），不受影响。
+    test2 中此类位置的吊镲类输出 32 个，27 个实为开镲；test3 第 89、90 小节第 6 拍（用户指出应同第 85 小节）。"""
+    spb = grid.slots_per_bar
+    hh_slots = {n.slot for n in notes if n.cls == "HH"}
+    drop, changed = set(), 0
+    for n in notes:
+        b = n.slot // spb
+        if n.cls != "CY" or n.slot % spb == 0 or not {b - 1, b, b + 1} & sections:
+            continue
+        t = grid.slot_time(n.slot)
+        post = {k: _power(mono[k], t + POST[0], t + POST[1]) for k in ("hh", "ride", "crash")}
+        inc = {k: max(post[k] - _power(mono[k], t + PRE[0], t + PRE[1]), 0.0) for k in post}
+        masked = sum(inc.values()) < 0.05 * sum(post.values())      # 新增可忽略：被前一击余音盖住
+        if masked or inc["hh"] >= inc["ride"] + inc["crash"]:
+            if n.slot in hh_slots:
+                drop.add(id(n))
+            else:
+                n.cls, n.sub = "HH", "HH_open"
+            changed += 1
+    if changed:
+        log.info(f"  细分 开镲段落中的吊镲类 → 开镲：{changed} 个")
+    return [n for n in notes if id(n) not in drop]
 
 
 def load_or_separate(drums_path, cache_path, device, reuse: bool) -> dict:
