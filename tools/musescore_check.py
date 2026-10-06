@@ -1,10 +1,13 @@
 """用 MuseScore 命令行导入 MIDI，核对速度与小节数是否与文件内写入的一致（PRD V1 的一部分）。
 
 用法：python tools/musescore_check.py output/歌曲/drums.mid [--mscz]
-  --mscz：同时导出 .mscz，方便直接在 MuseScore 打开
+  --mscz：同时导出 .mscz，方便直接在 MuseScore 打开；摇摆段落（analysis.json 的 swing_bars）在起点加
+          "Swing"、结束处加"Straight"谱面文字（带 MuseScore 回放摇摆参数）。MIDI 无法携带这类文字（M8 试验）
 """
 import argparse
+import json
 import re
+import zipfile
 import subprocess
 import sys
 import tempfile
@@ -24,6 +27,41 @@ def expected(mid_path):
     return mido.tempo2bpm(tempo), -(-total // bar_ticks)
 
 
+SWING_RATIO = 66          # MuseScore 摇摆比例（%）：66 ≈ 三连音摇摆 2:1
+
+
+def add_swing_marks(mscz: Path, swing_bars: list, bars: int):
+    """在 .mscz 内的乐谱中插入 Swing / Straight 谱面文字。写法经 MuseScore 读入再另存验证：
+    unit="eighth" 被识别并保留；平直由 MuseScore 自己写为 unit=""。"""
+    marks = {}
+    for a, z in swing_bars:
+        marks[a] = ("Swing", "eighth")
+        if z < bars:
+            marks[z + 1] = ("Straight", "")
+    if not marks:
+        return
+    with zipfile.ZipFile(mscz) as zf:
+        names = zf.namelist()
+        data = {n: zf.read(n) for n in names}
+    name = next(n for n in names if n.endswith(".mscx"))
+    x = data[name].decode("utf-8")
+    starts = [m.start() for m in re.finditer(r"<Measure[ >]", x)]
+    for bar in sorted(marks, reverse=True):             # 从后往前插，前面的位置不变
+        if bar - 1 >= len(starts):
+            continue
+        i = starts[bar - 1]
+        j = min(k for k in (x.find("<Chord>", i), x.find("<Rest>", i)) if k > 0)
+        line = x.rfind("\n", 0, j) + 1
+        pad = x[line:j]
+        text, unit = marks[bar]
+        x = (x[:line] + f'{pad}<StaffText>\n{pad}  <swing unit="{unit}" ratio="{SWING_RATIO}"/>\n'
+             f"{pad}  <text>{text}</text>\n{pad}  </StaffText>\n" + x[line:])
+    data[name] = x.encode("utf-8")
+    with zipfile.ZipFile(mscz, "w", zipfile.ZIP_DEFLATED) as zf:
+        for n in names:
+            zf.writestr(n, data[n])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("midi", type=Path)
@@ -41,7 +79,11 @@ def main():
     print(f"{args.midi}：MuseScore 导入速度 {tempos}、小节数 {got_bars}；文件内 {bpm:.2f} / {bars} → "
           f"{'通过' if ok else '不符'}")
     if args.mscz:
-        subprocess.run([MUSESCORE, "-o", str(args.midi.with_suffix(".mscz")), str(args.midi)], capture_output=True)
+        mscz = args.midi.with_suffix(".mscz")
+        subprocess.run([MUSESCORE, "-o", str(mscz), str(args.midi)], capture_output=True)
+        ana = args.midi.parent / "analysis.json"
+        if ana.exists():
+            add_swing_marks(mscz, json.loads(ana.read_text(encoding="utf-8")).get("swing_bars", []), bars)
     return 0 if ok else 1
 
 

@@ -15,7 +15,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
 | 文件 | 内容 |
 |---|---|
 | `drums.wav` | 鼓分轨 |
-| `drums.mid` | 鼓 MIDI：已测速、已定小节线、16 分量化、GM 鼓映射（channel 10） |
+| `drums.mid` | 鼓 MIDI：已测速、已定小节线、逐拍量化（16 分 / 8 分三连 / 6 连音）、GM 鼓映射（channel 10） |
 
 常用选项：`-o 目录` 指定输出目录；`--reuse-stem` 已有 drums.wav 时跳过分轨；`--no-post` 跳过后处理；`--no-subdivide` 跳过镲片细分（不跑 DrumSep）；`--no-ride` 本曲没有 ride（计时镲片记为开镲）；`--cpu` 强制用 CPU。
 
@@ -37,7 +37,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\musescore_check.py output\�
               [grid] Beat This! 拍点/强拍（原混音）→ 规整 → 恒速拟合（条件性用鼓击点精修）或变速逐小节
                      → 拍号（4/4、3/4、6/8）→ 补齐弱起小节
                      │
-              [score] 16 分量化
+              [score] 逐拍量化：16 分 / 8 分三连 / 6 连音；摇摆段落按平直 8 分记谱
                      │
               [postprocess] 易混同格二选一（踩镲/吊镲、军鼓/嗵鼓）、按节奏型补吊镲/删孤立弱音、
                             双手 16 分踩镲时军鼓格去踩镲、每格最多两个手部音符
@@ -76,7 +76,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe tools\evaluate.py 参考谱.mscz 
 
 ## 当前局限
 
-- 只有 16 分网格：三连音、摇摆（爵士、shuffle）会被量化变形
+- 摇摆段落按平直 8 分记谱，Swing 标记只写进 `tools/musescore_check.py --mscz` 生成的 .mscz（MIDI 无法携带）；四分三连、6/8 内的连音尚未支持
 - 速度可能出现半速/倍速歧义（如快速爵士、速度金属）
 - 吊镲类已分 ride / crash（约 93%），被误判为吊镲的开镲按本曲踩镲音色改回；踩镲已分开 / 闭；嗵鼓按曲内音高分高 / 中 / 落地；脚踩尚未区分
 - 嗵鼓误报较多；踩镲有零散漏/多；脚踩闭镲记为手打踩镲（见 log.md）

@@ -50,6 +50,38 @@ def run_pipeline(audio, out_dir, no_post):
     return song / "drums.mid", read("analysis.json"), raw
 
 
+def est_midi_events(mid, ana):
+    """输出 MIDI 的鼓音符音频时间。摇摆小节中按平直记谱的反拍 8 分，按演奏换算回拍内 2/3 处（M8）。"""
+    swing = {b for a, z in ana.get("swing_bars", []) for b in range(a - 1, z)}
+    if not swing:
+        return midi_events(mid, ana["bar_start"])
+    mf = mido.MidiFile(str(mid))
+    tpb = mf.ticks_per_beat
+    bar_ticks = None
+    tempo_map, notes, tick = [], [], 0
+    for msg in mido.merge_tracks(mf.tracks):
+        tick += msg.time
+        if msg.type == "time_signature":
+            bar_ticks = msg.numerator * tpb * 4 // msg.denominator
+        elif msg.type == "set_tempo":
+            tempo_map.append((tick, msg.tempo))
+        elif msg.type == "note_on" and msg.velocity > 0 and msg.channel == 9:
+            t = tick
+            if t // bar_ticks in swing and t % tpb == tpb // 2:
+                t += tpb // 6
+            notes.append((t, msg.note))
+
+    def seconds(t):
+        sec, last, tempo = 0.0, 0, 500000
+        for k, tp in tempo_map:
+            if k > t:
+                break
+            sec += mido.tick2second(k - last, tpb, tempo)
+            last, tempo = k, tp
+        return sec + mido.tick2second(t - last, tpb, tempo)
+    return [(ana["bar_start"] + seconds(t), n) for t, n in notes]
+
+
 def midi_events(mid, offset=0.0):
     """MIDI 中鼓音符（channel 10）的 [(音频时间秒, GM 音符号)]：t = offset + MIDI 内按速度表换算的秒数。"""
     out, t = [], 0.0
@@ -121,9 +153,11 @@ def eval_synth(case_dir, no_post):
     mid, ana, raw = run_pipeline(case_dir / f"{meta['name']}.mp3", OUT / "A", no_post)
     # 演奏版 MIDI 的时间即音频时间（make_synth 已把开头留白计入）
     truth_events = midi_events(case_dir / "performance.mid")
-    est_events = midi_events(mid, ana["bar_start"])
+    est_events = est_midi_events(mid, ana)
     truth = by_family(truth_events)
     ref, spb, _, meter = load_slots(case_dir / "reference.mid")
+    if meta.get("swing"):       # 参考谱把摇摆反拍记在拍内 2/3（三连记法，按 16 分取整为第 4 格）；本工具约定记为平直 8 分 + Swing 标记
+        ref = {(s - 1 if s % 4 == 3 else s): c for s, c in ref.items()}
     res = compare(ref, load_slots(mid)[0], spb, beat_unit=beat_slots(meter))
     verdict = tempo_verdict(ana["bpm"], meta["tempo"][0][1]) if len(meta["tempo"]) == 1 else "变速"
     meter_ok = meter == ana["meter"]
@@ -145,7 +179,7 @@ def sub_conf(ref, est):
 # ---------------- B：MDB 真实录音 ----------------
 def eval_mdb(name, no_post):
     mid, ana, raw = run_pipeline(MDB / "audio" / "full_mix" / f"{name}_MIX.wav", OUT / "B", no_post)
-    est_events = midi_events(mid, ana["bar_start"])
+    est_events = est_midi_events(mid, ana)
     ref = {c: [] for c in CLASSES}
     for line in (MDB / "annotations" / "class" / f"{name}_class.txt").read_text().split("\n"):
         parts = line.split()

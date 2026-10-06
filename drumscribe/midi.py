@@ -14,7 +14,8 @@ from .kit import gm_note
 from .score import Note
 
 TPB = 480                         # 每四分音符 tick 数
-SLOT_TICKS = TPB // 4             # 16 分音符
+SLOT_TICKS = TPB // 12            # 1 格 = 1/12 四分音符（见 grid.SLOTS_PER_QUARTER）
+NOTE_TICKS = TPB // 8             # 平直音符的时值：半个 16 分音符
 DRUM_CHANNEL = 9                  # 即 MIDI 第 10 通道
 
 
@@ -36,7 +37,9 @@ def write_drum_midi(notes: list[Note], grid: Grid, path) -> int:
         vel = int(np.clip(40 + 87 * n.strength, 1, 127))
         note = gm_note(n.cls, n.sub)
         events.append((tick, 2, mido.Message("note_on", channel=DRUM_CHANNEL, note=note, velocity=vel)))
-        events.append((tick + SLOT_TICKS // 2, 1,
+        # 连音音符时值占满一个连音单位：时值过短时 MuseScore 导入会把三连音拆成"音符 + 休止"的杂乱组合（M8 试验）
+        length = NOTE_TICKS if n.unit == 3 else n.unit * SLOT_TICKS - 10
+        events.append((tick + length, 1,
                        mido.Message("note_off", channel=DRUM_CHANNEL, note=note, velocity=0)))
     events.sort(key=lambda e: (e[0], e[1]))
 

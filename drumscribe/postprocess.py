@@ -7,7 +7,7 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass
 
-from .grid import Grid
+from .grid import SLOTS_PER_16TH, Grid
 from .score import Note
 from .transcribe import THRESHOLD, DrumHits
 
@@ -125,7 +125,7 @@ def hh_sticking(notes, ctx):
     spb = ctx.spb
     hh_ea = defaultdict(int)                      # 小节 → 踩镲占用 e/a 位置的数量
     for n in notes:
-        if n.cls == "HH" and n.slot % 2 == 1:
+        if n.cls == "HH" and n.slot % (2 * SLOTS_PER_16TH) == SLOTS_PER_16TH:      # 16 分的 e / a 位置
             hh_ea[n.slot // spb] += 1
     drop = set()
     for s in _by_slot(notes).values():

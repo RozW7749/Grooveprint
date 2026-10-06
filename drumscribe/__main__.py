@@ -81,6 +81,11 @@ def main(argv=None):
     notes, stats = quantize(hits, grid)
     log.info(f"[4/4] 量化：{len(notes)} 个音符（偏移 中位 {stats['dev_median_ms']:.1f} ms / "
              f"95 分位 {stats['dev_p95_ms']:.1f} ms）")
+    if stats["swing_bars"]:
+        log.info("  摇摆（按平直 8 分记谱）：第 " + "、".join(f"{a}~{b}" if a != b else f"{a}" for a, b in stats["swing_bars"])
+                 + " 小节")
+    if any(stats["tuplet_beats"].values()):
+        log.info(f"  连音：8 分三连 {stats['tuplet_beats']['triplet']} 拍，6 连音 {stats['tuplet_beats']['sextuplet']} 拍")
     if not args.no_post:
         notes = postprocess(notes, hits, grid)
     if not args.no_subdivide:
@@ -94,7 +99,8 @@ def main(argv=None):
     (song_dir / "analysis.json").write_text(json.dumps({
         "input": str(args.input), "bpm": round(grid.bpm, 3), "meter": meter, "steady": grid.steady,
         "bar_start": round(grid.bar_start, 4), "bars": bars, "notes": len(notes),
-        "postprocess": not args.no_post}, ensure_ascii=False, indent=1), encoding="utf-8")
+        "postprocess": not args.no_post, "swing_bars": stats["swing_bars"],
+        "tuplet_beats": stats["tuplet_beats"]}, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info(f"完成，用时 {time.time() - t0:.1f} 秒")
 
 

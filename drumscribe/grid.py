@@ -27,15 +27,18 @@ MIN_BPM, MAX_BPM = 60, 240
 MAX_QUARTER_BPM = 200         # 四分音符速度超过此值视为把半小节当成了小节（test2 的 193 仍在范围内）
 QUARTERS_PER_BAR = {"4/4": 4, "3/4": 3, "6/8": 3}
 
-# 拍号 → (每小节拍数, 每拍 16 分格数, (分子, 分母), 每小节 8 分音符数)
-METERS = {"4/4": (4, 4, (4, 4), 8), "3/4": (3, 4, (3, 4), 6), "6/8": (6, 2, (6, 8), 6)}
+# 网格单位（格）= 1/12 个四分音符：16 分音符 = 3 格、8 分三连 = 4 格、6 连音（16 分三连）= 2 格（M8）
+SLOTS_PER_QUARTER = 12
+SLOTS_PER_16TH = 3
+# 拍号 → (每小节拍数, 每拍格数, (分子, 分母), 每小节 8 分音符数)
+METERS = {"4/4": (4, 12, (4, 4), 8), "3/4": (3, 12, (3, 4), 6), "6/8": (6, 6, (6, 8), 6)}
 
 
 @dataclass
 class Grid:
     beats: np.ndarray          # 拍点时间（秒），beats[0] 为第 1 小节起点；已补齐并向两端延伸
     beats_per_bar: int
-    slots_per_beat: int        # 每拍几个 16 分格：四分音符为拍 = 4，8 分音符为拍（6/8）= 2
+    slots_per_beat: int        # 每拍格数：四分音符为拍 = 12，8 分音符为拍（6/8）= 6
     meter: tuple               # (分子, 分母)，写 MIDI 用
     steady: bool               # 是否恒速
 
@@ -49,7 +52,7 @@ class Grid:
 
     def quarter_bpm(self, beat_duration: float) -> float:
         """拍长（秒）→ 四分音符 BPM（MIDI 速度以四分音符计）。"""
-        return 60 / (beat_duration * 4 / self.slots_per_beat)
+        return 60 / (beat_duration * SLOTS_PER_QUARTER / self.slots_per_beat)
 
     @property
     def bpm(self) -> float:
@@ -57,7 +60,7 @@ class Grid:
         return self.quarter_bpm(float(np.median(np.diff(self.beats))))
 
     def slot_of(self, t: float) -> float:
-        """音频时间 → 网格位置（以 16 分格为单位，可为小数）。超出两端时按端点拍长外推。"""
+        """音频时间 → 网格位置（格，可为小数）。超出两端时按端点拍长外推。"""
         b = self.beats
         if t < b[0]:
             return (t - b[0]) / (b[1] - b[0]) * self.slots_per_beat
