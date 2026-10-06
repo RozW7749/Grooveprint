@@ -25,6 +25,8 @@ GM_TO_SUB = {
     42: "HH_closed", 44: "HH_pedal", 46: "HH_open",
     49: "CY_crash", 52: "CY_crash", 55: "CY_crash", 57: "CY_crash",
     51: "CY_ride", 59: "CY_ride", 53: "CY_bell",
+    # Roland 电子鼓扩展编号（Groove MIDI Dataset）：22 闭镲镲边、26 开镲镲边、58 落地嗵鼓边
+    22: "HH_closed", 26: "HH_open", 58: "TT_floor",
 }
 GM_TO_FAMILY = {note: FAMILY_OF[sub] for note, sub in GM_TO_SUB.items()}
 
