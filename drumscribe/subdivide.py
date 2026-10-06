@@ -8,7 +8,8 @@
   每首歌用"明确的踩镲"作样本描出本曲踩镲的音色范围，范围内的吊镲类音符改回开镲；crash 典型角色（小节第一拍
   且与底鼓同格）不动。三类（踩镲 / ride / crash）正确率：test2 66%→87%，test 98%→98%，MDB 90.2%→90.5%（无一首变差）。
 - 踩镲开 / 闭：余音比 + 开镲段落 / 重音开镲（见 _hh_open）
-待开发：脚踩踩镲、嗵鼓高/中/落地（见 log.md）。
+- 嗵鼓高 / 中 / 落地：曲内相对音高分组（见 _tom_pitch）
+待开发：脚踩踩镲（见 log.md）。
 """
 import logging
 
@@ -53,9 +54,9 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False)
     """no_ride：用户确认本曲没有 ride 时，判为 ride 的计时镲片一律改记为开镲（踩镲大类）。
     test2 的半开踩镲计时，ADTOF、DrumSep 踩镲轨能量比、高频平坦度都把它当成吊镲类（音色接近 ride），
     仅凭音频无法可靠区分，故交给用户这一首歌级的判断。"""
-    # 只取用到的三条镲片轨；缓存为 float16，先转 float32 再求和（float16 直接求平均很慢：test3 2.5 秒 → 约 0.1 秒）
+    # 只取用到的镲片三轨与嗵鼓轨；缓存为 float16，先转 float32 再求和（float16 直接求平均很慢：test3 2.5 秒 → 约 0.1 秒）
     mono = {k: (0.5 * (v[0].astype(np.float32) + v[1].astype(np.float32)) if v.ndim == 2 else v.astype(np.float32))
-            for k, v in stems.items() if k in ("hh", "ride", "crash")}
+            for k, v in stems.items() if k in ("hh", "ride", "crash", "toms")}
     cy = [n for n in notes if n.cls == "CY"]
     margin = {}                                   # log(ride 能量 / crash 能量)：>0 偏 ride
     for n in cy:
@@ -66,6 +67,7 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False)
     sections = _hh_open(notes, grid, mono)
     notes = _open_section_cymbals(notes, grid, mono, sections)
     cy = [n for n in notes if n.cls == "CY"]
+    _tom_pitch(notes, grid, mono["toms"])
     counts = {s: sum(n.sub == s for n in cy) for s in ("CY_ride", "CY_crash")}
     log.info(f"  细分 吊镲类：ride {counts['CY_ride']}，crash {counts['CY_crash']}")
     if no_ride:
@@ -257,6 +259,74 @@ def _open_section_cymbals(notes, grid, mono, sections):
     if changed:
         log.info(f"  细分 开镲段落中的吊镲类 → 开镲：{changed} 个")
     return [n for n in notes if id(n) not in drop]
+
+
+TOM_FFT = 8192
+TOM_FREQS = np.fft.rfftfreq(TOM_FFT, 1 / SR)
+TOM_BAND = (TOM_FREQS > 50) & (TOM_FREQS < 400)
+TOM_MIN_GAP = 2.0        # 相邻两组音高中心至少差 2 个半音
+TOM_MIN_SHARE = 0.05     # 每组至少占本曲嗵鼓音符的 5%
+FLOOR_HZ = 97.0          # 组中心低于此频率 → 落地嗵（真实录音落地嗵多在 71~92Hz，中嗵 89~170Hz）
+
+
+def _tom_f0(toms, t, t_next):
+    """嗵鼓轨音高：击点起到下一次嗵鼓击打前（最长 150ms）的频谱中，50~400Hz 内最低的显著峰（≥ 最高峰的 30%）。
+    取最高峰时常抓到鼓皮第二振动模式（约基频 1.6 倍）：test2 落地嗵估计值散布在 86~156Hz。"""
+    end = min(t + 0.15, t_next - 0.005)
+    seg = toms[max(int((t - 0.005) * SR), 0):int(end * SR)]
+    if len(seg) < 512:
+        return None
+    spec = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), TOM_FFT))[TOM_BAND]
+    peaks = np.where((spec[1:-1] >= spec[:-2]) & (spec[1:-1] >= spec[2:]) & (spec[1:-1] >= 0.3 * spec.max()))[0] + 1
+    return float(TOM_FREQS[TOM_BAND][peaks[0] if len(peaks) else np.argmax(spec)])
+
+
+def _tom_groups(semis):
+    """曲内音高（半音）一维聚类：依次试 3、2 组，取第一个满足间隔与占比条件的；否则 1 组。返回组号（0 = 最高）与组中心。"""
+    x = np.array(semis)
+    for k in (3, 2):
+        if len(x) < 2 * k:
+            continue
+        centers = np.percentile(x, np.linspace(10, 90, k))
+        for _ in range(30):
+            lab = np.argmin(np.abs(x[:, None] - centers[None]), axis=1)
+            new = np.array([np.median(x[lab == j]) if np.any(lab == j) else centers[j] for j in range(k)])
+            if np.allclose(new, centers):
+                break
+            centers = new
+        order = np.argsort(-centers)
+        share = np.array([np.mean(lab == j) for j in order])
+        if np.all(np.diff(-centers[order]) >= TOM_MIN_GAP) and np.all(share >= TOM_MIN_SHARE):
+            rank = {j: r for r, j in enumerate(order)}
+            return [rank[j] for j in lab], list(centers[order])
+    return [0] * len(x), [float(np.median(x))]
+
+
+def _tom_pitch(notes, grid, toms):
+    """嗵鼓高 / 中 / 落地（spikes/m7_toms.py）：每套鼓调音不同，按曲内相对音高分组，再用绝对音高辅助命名：
+    3 组 → 高 / 中 / 落地；2 组 → 低组像落地嗵时为 中 / 落地，否则 高 / 中；1 组 → 落地或中。
+    细类正确率（此前一律记中嗵）：test2 0 → 89%，MDB 8/44 → 21/44，test 4/28 → 8/28（落地与中嗵音高重叠）。"""
+    tt = sorted((n for n in notes if n.cls == "TT"), key=lambda n: n.slot)
+    rows = []
+    for k, n in enumerate(tt):
+        t = grid.slot_time(n.slot)
+        f = _tom_f0(toms, t, grid.slot_time(tt[k + 1].slot) if k + 1 < len(tt) else t + 1)
+        if f is not None:
+            rows.append((n, 12 * np.log2(f / 100)))
+    if not rows:
+        return
+    lab, centers = _tom_groups([x for _, x in rows])
+    floor = lambda c: 100 * 2 ** (c / 12) < FLOOR_HZ
+    if len(centers) == 3:
+        names = ("TT_high", "TT_mid", "TT_floor")
+    elif len(centers) == 2:
+        names = ("TT_mid", "TT_floor") if floor(centers[1]) else ("TT_high", "TT_mid")
+    else:
+        names = ("TT_floor",) if floor(centers[0]) else ("TT_mid",)
+    for (n, _), g in zip(rows, lab):
+        n.sub = names[g]
+    hz = "、".join(f"{100 * 2 ** (c / 12):.0f}Hz" for c in centers)
+    log.info(f"  细分 嗵鼓：{len(centers)} 组（{hz}）→ " + "/".join(f"{nm} {sum(g == j for g in lab)}" for j, nm in enumerate(names)))
 
 
 def load_or_separate(drums_path, cache_path, device, reuse: bool) -> dict:

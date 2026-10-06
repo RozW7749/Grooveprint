@@ -20,5 +20,7 @@
 | `m7_oneclass.py` | 歌内单类判别（踩镲音色范围 + crash 角色保护），test2 / test / MDB 验证；参数 inc 为新增部分特征 | M7 边界 |
 | `m7_ridecrash.py` | ride / crash 改比较击点新增能量、计时段 crash 加花规则 | test3re4 精听 |
 | `m7_hhopen.py` | 踩镲开 / 闭：余音比 + 开镲段落 / 重音开镲 | test3re4 精听 |
+| `m7_toms.py` | 嗵鼓音高（最低显著峰）+ 曲内分组 + 绝对参照命名 | M7 嗵鼓 |
+| `m8_subdiv.py` | 每拍内击点位置分布：平直 / 摇摆 / 三连 | M8 |
 
 运行方式（项目目录下）：`python spikes/<脚本> ...`，参数见各脚本开头说明。
