@@ -17,6 +17,7 @@ TPB = 480                         # 每四分音符 tick 数
 SLOT_TICKS = TPB // 12            # 1 格 = 1/12 四分音符（见 grid.SLOTS_PER_QUARTER）
 NOTE_TICKS = TPB // 8             # 平直音符的时值：半个 16 分音符
 DRUM_CHANNEL = 9                  # 即 MIDI 第 10 通道
+GHOST_VELOCITY = 35               # 鬼音力度；其余音符 ≥ 50，tools/musescore_check.py 据此给鬼音加括号
 
 
 def write_drum_midi(notes: list[Note], grid: Grid, path) -> int:
@@ -34,7 +35,7 @@ def write_drum_midi(notes: list[Note], grid: Grid, path) -> int:
                 last = bpm
     for n in notes:
         tick = n.slot * SLOT_TICKS
-        vel = int(np.clip(40 + 87 * n.strength, 1, 127))
+        vel = GHOST_VELOCITY if n.sub == "SD_ghost" else int(np.clip(50 + 77 * n.strength, 1, 127))
         note = gm_note(n.cls, n.sub)
         events.append((tick, 2, mido.Message("note_on", channel=DRUM_CHANNEL, note=note, velocity=vel)))
         # 连音音符时值占满一个连音单位：时值过短时 MuseScore 导入会把三连音拆成"音符 + 休止"的杂乱组合（M8 试验）

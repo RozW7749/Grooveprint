@@ -30,7 +30,10 @@ def expected(mid_path):
 SWING_RATIO = 66          # MuseScore 摇摆比例（%）：66 ≈ 三连音摇摆 2:1
 
 
-def add_swing_marks(mscz: Path, swing_bars: list, bars: int):
+GHOST_VELOCITY = 35       # 与 drumscribe/midi.py 一致
+
+
+def add_marks(mscz: Path, swing_bars: list, bars: int):
     """在 .mscz 内的乐谱中插入 Swing / Straight 谱面文字。写法经 MuseScore 读入再另存验证：
     unit="eighth" 被识别并保留；平直由 MuseScore 自己写为 unit=""。"""
     marks = {}
@@ -38,8 +41,6 @@ def add_swing_marks(mscz: Path, swing_bars: list, bars: int):
         marks[a] = ("Swing", "eighth")
         if z < bars:
             marks[z + 1] = ("Straight", "")
-    if not marks:
-        return
     with zipfile.ZipFile(mscz) as zf:
         names = zf.namelist()
         data = {n: zf.read(n) for n in names}
@@ -56,6 +57,9 @@ def add_swing_marks(mscz: Path, swing_bars: list, bars: int):
         text, unit = marks[bar]
         x = (x[:line] + f'{pad}<StaffText>\n{pad}  <swing unit="{unit}" ratio="{SWING_RATIO}"/>\n'
              f"{pad}  <text>{text}</text>\n{pad}  </StaffText>\n" + x[line:])
+    # 鬼音：军鼓（38）且力度为 GHOST_VELOCITY 的音符加括号
+    x = re.sub(r"(<pitch>38</pitch>(?:(?!</Note>).)*?<velocity>%d</velocity>)" % GHOST_VELOCITY,
+               r"<ghost>1</ghost>", x, flags=re.S)
     data[name] = x.encode("utf-8")
     with zipfile.ZipFile(mscz, "w", zipfile.ZIP_DEFLATED) as zf:
         for n in names:
@@ -83,7 +87,7 @@ def main():
         subprocess.run([MUSESCORE, "-o", str(mscz), str(args.midi)], capture_output=True)
         ana = args.midi.parent / "analysis.json"
         if ana.exists():
-            add_swing_marks(mscz, json.loads(ana.read_text(encoding="utf-8")).get("swing_bars", []), bars)
+            add_marks(mscz, json.loads(ana.read_text(encoding="utf-8")).get("swing_bars", []), bars)
     return 0 if ok else 1
 
 

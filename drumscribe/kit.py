@@ -8,7 +8,7 @@ FAMILIES = ("BD", "SD", "TT", "HH", "CY")
 
 SUBCLASSES = {
     "BD": {"BD": 36},
-    "SD": {"SD": 38, "SD_rim": 37},                                   # 军鼓、边击
+    "SD": {"SD": 38, "SD_ghost": 38, "SD_rim": 37},                                   # 军鼓、边击
     "TT": {"TT_high": 48, "TT_mid": 47, "TT_floor": 43},              # 高嗵、中嗵、落地嗵
     "HH": {"HH_closed": 42, "HH_pedal": 44, "HH_open": 46},           # 闭镲击打、脚踩合镲、开镲
     "CY": {"CY_crash": 49, "CY_ride": 51, "CY_bell": 53},             # 吊镲、叮叮镲、叮叮镲镲帽

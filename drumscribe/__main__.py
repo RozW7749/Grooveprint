@@ -91,7 +91,7 @@ def main(argv=None):
     if not args.no_subdivide:
         log.info("  细分：DrumSep 鼓件分离……")
         stems = load_or_separate(drums_path, song_dir / "drumsep.npy", device, args.reuse_stem)
-        notes = subdivide(notes, grid, stems, no_ride=args.no_ride)
+        notes = subdivide(notes, grid, stems, no_ride=args.no_ride, hits=hits)
     midi_path = song_dir / "drums.mid"
     bars = write_drum_midi(notes, grid, midi_path)
     log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")

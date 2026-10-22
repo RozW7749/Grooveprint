@@ -1,0 +1,2180 @@
+{
+ "A": [
+  {
+   "name": "A01_8beat_120",
+   "tempo_ref": "120",
+   "tempo_est": 120.0,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 220
+    },
+    "CY": {
+     "CY_crash>CY_crash": 4
+    },
+    "TT": {
+     "TT_high>TT_mid": 8,
+     "TT_mid>TT_mid": 7,
+     "TT_floor>TT_floor": 16,
+     "TT_mid>TT_floor": 1
+    }
+   },
+   "v4_beat": 1.0,
+   "v4_bar": 1.0
+  },
+  {
+   "name": "A02_fast_193",
+   "tempo_ref": "193",
+   "tempo_est": 192.96,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     132,
+     132,
+     132
+    ],
+    "SD": [
+     174,
+     174,
+     174
+    ],
+    "TT": [
+     12,
+     12,
+     12
+    ],
+    "HH": [
+     164,
+     165,
+     164
+    ],
+    "CY": [
+     42,
+     42,
+     81
+    ]
+   },
+   "final": {
+    "BD": [
+     122,
+     132,
+     132
+    ],
+    "SD": [
+     170,
+     174,
+     174
+    ],
+    "TT": [
+     12,
+     12,
+     12
+    ],
+    "HH": [
+     164,
+     165,
+     164
+    ],
+    "CY": [
+     41,
+     42,
+     85
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 164
+    },
+    "CY": {
+     "CY_crash>CY_crash": 41
+    },
+    "TT": {
+     "TT_floor>TT_floor": 12
+    }
+   },
+   "v4_beat": 0.99,
+   "v4_bar": 0.958
+  },
+  {
+   "name": "A03_16beat_115",
+   "tempo_ref": "115",
+   "tempo_est": 115.012,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     116,
+     116,
+     116
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     381,
+     388,
+     382
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     116,
+     116,
+     116
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     381,
+     388,
+     381
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 371,
+     "HH_closed>HH_open": 10
+    },
+    "CY": {
+     "CY_crash>CY_crash": 4
+    },
+    "TT": {
+     "TT_high>TT_mid": 8,
+     "TT_mid>TT_mid": 8,
+     "TT_floor>TT_floor": 16
+    }
+   },
+   "v4_beat": 0.961,
+   "v4_bar": 0.844
+  },
+  {
+   "name": "A04_disco_118",
+   "tempo_ref": "118",
+   "tempo_est": 117.992,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     116,
+     116,
+     116
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     221,
+     224,
+     222
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     116,
+     116,
+     116
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     221,
+     224,
+     222
+    ],
+    "CY": [
+     3,
+     4,
+     3
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_pedal>HH_closed": 109,
+     "HH_open>HH_closed": 112
+    },
+    "CY": {
+     "CY_crash>CY_crash": 3
+    },
+    "TT": {
+     "TT_high>TT_high": 8,
+     "TT_mid>TT_mid": 3,
+     "TT_mid>TT_high": 5,
+     "TT_floor>TT_floor": 14,
+     "TT_floor>TT_mid": 2
+    }
+   },
+   "v4_beat": 0.969,
+   "v4_bar": 0.875
+  },
+  {
+   "name": "A05_ride_128",
+   "tempo_ref": "128",
+   "tempo_est": 127.996,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     0,
+     0,
+     1
+    ],
+    "CY": [
+     224,
+     328,
+     224
+    ]
+   },
+   "final": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     0,
+     0,
+     0
+    ],
+    "CY": [
+     224,
+     328,
+     224
+    ]
+   },
+   "sub": {
+    "HH": {},
+    "CY": {
+     "CY_crash>CY_crash": 8,
+     "CY_ride>CY_ride": 169,
+     "CY_bell>CY_ride": 47
+    },
+    "TT": {
+     "TT_high>TT_high": 6,
+     "TT_high>TT_mid": 2,
+     "TT_mid>TT_mid": 3,
+     "TT_mid>TT_high": 5,
+     "TT_floor>TT_mid": 2,
+     "TT_floor>TT_floor": 14
+    }
+   },
+   "v4_beat": 1.0,
+   "v4_bar": 1.0
+  },
+  {
+   "name": "A06_tomgroove_150",
+   "tempo_ref": "150",
+   "tempo_est": 150.005,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     140,
+     140,
+     140
+    ],
+    "SD": [
+     29,
+     40,
+     29
+    ],
+    "TT": [
+     275,
+     280,
+     275
+    ],
+    "HH": [
+     0,
+     0,
+     2
+    ],
+    "CY": [
+     5,
+     5,
+     5
+    ]
+   },
+   "final": {
+    "BD": [
+     140,
+     140,
+     140
+    ],
+    "SD": [
+     29,
+     40,
+     29
+    ],
+    "TT": [
+     275,
+     280,
+     275
+    ],
+    "HH": [
+     0,
+     0,
+     0
+    ],
+    "CY": [
+     5,
+     5,
+     5
+    ]
+   },
+   "sub": {
+    "HH": {},
+    "CY": {
+     "CY_crash>CY_crash": 5
+    },
+    "TT": {
+     "TT_floor>TT_floor": 235,
+     "TT_mid>TT_floor": 12,
+     "TT_mid>TT_mid": 28
+    }
+   },
+   "v4_beat": 0.944,
+   "v4_bar": 0.825
+  },
+  {
+   "name": "A07_waltz_3-4_140",
+   "tempo_ref": "140",
+   "tempo_est": 139.985,
+   "tempo": "✓",
+   "meter_ref": "3/4",
+   "meter_est": "3/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     40,
+     40,
+     40
+    ],
+    "SD": [
+     90,
+     90,
+     90
+    ],
+    "TT": [
+     25,
+     25,
+     25
+    ],
+    "HH": [
+     205,
+     205,
+     205
+    ],
+    "CY": [
+     5,
+     5,
+     5
+    ]
+   },
+   "final": {
+    "BD": [
+     40,
+     40,
+     40
+    ],
+    "SD": [
+     90,
+     90,
+     90
+    ],
+    "TT": [
+     25,
+     25,
+     25
+    ],
+    "HH": [
+     205,
+     205,
+     205
+    ],
+    "CY": [
+     5,
+     5,
+     5
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 205
+    },
+    "CY": {
+     "CY_crash>CY_crash": 5
+    },
+    "TT": {
+     "TT_mid>TT_high": 7,
+     "TT_mid>TT_mid": 3,
+     "TT_floor>TT_mid": 11,
+     "TT_floor>TT_floor": 4
+    }
+   },
+   "v4_beat": 1.0,
+   "v4_bar": 1.0
+  },
+  {
+   "name": "A08_68_ballad",
+   "tempo_ref": "90",
+   "tempo_est": 90.0,
+   "tempo": "✓",
+   "meter_ref": "6/8",
+   "meter_est": "6/8",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     54,
+     56,
+     54
+    ],
+    "SD": [
+     56,
+     56,
+     56
+    ],
+    "TT": [
+     32,
+     32,
+     35
+    ],
+    "HH": [
+     140,
+     140,
+     140
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     54,
+     56,
+     54
+    ],
+    "SD": [
+     56,
+     56,
+     56
+    ],
+    "TT": [
+     32,
+     32,
+     35
+    ],
+    "HH": [
+     140,
+     140,
+     140
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 140
+    },
+    "CY": {
+     "CY_crash>CY_crash": 4
+    },
+    "TT": {
+     "TT_floor>TT_floor": 32
+    }
+   },
+   "v4_beat": 0.969,
+   "v4_bar": 0.938
+  },
+  {
+   "name": "A09_pickup_108",
+   "tempo_ref": "108",
+   "tempo_est": 108.003,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     78,
+     78,
+     78
+    ],
+    "TT": [
+     32,
+     33,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     78,
+     78,
+     78
+    ],
+    "TT": [
+     32,
+     33,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 220
+    },
+    "CY": {
+     "CY_crash>CY_crash": 4
+    },
+    "TT": {
+     "TT_high>TT_high": 8,
+     "TT_mid>TT_mid": 5,
+     "TT_floor>TT_floor": 14,
+     "TT_mid>TT_high": 3,
+     "TT_floor>TT_mid": 2
+    }
+   },
+   "v4_beat": 1.0,
+   "v4_bar": 1.0
+  },
+  {
+   "name": "A10_tempo_change",
+   "tempo_ref": "120/140",
+   "tempo_est": 140.054,
+   "tempo": "变速",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": false,
+   "raw": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     72
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 220
+    },
+    "CY": {
+     "CY_crash>CY_crash": 4
+    },
+    "TT": {
+     "TT_high>TT_mid": 8,
+     "TT_mid>TT_mid": 8,
+     "TT_floor>TT_floor": 16
+    }
+   },
+   "v4_beat": 1.0,
+   "v4_bar": 1.0
+  },
+  {
+   "name": "A11_distractor_100",
+   "tempo_ref": "100",
+   "tempo_est": 100.004,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": true,
+   "raw": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     181
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     88,
+     88,
+     88
+    ],
+    "SD": [
+     72,
+     72,
+     181
+    ],
+    "TT": [
+     32,
+     32,
+     32
+    ],
+    "HH": [
+     220,
+     220,
+     220
+    ],
+    "CY": [
+     4,
+     4,
+     4
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 220
+    },
+    "CY": {
+     "CY_crash>CY_crash": 4
+    },
+    "TT": {
+     "TT_high>TT_mid": 8,
+     "TT_mid>TT_mid": 8,
+     "TT_floor>TT_floor": 16
+    }
+   },
+   "v4_beat": 0.398,
+   "v4_bar": 0.188
+  }
+ ],
+ "B": [
+  {
+   "name": "MusicDelta_80sRock",
+   "tempo_ref": 109.97,
+   "tempo_est": 109.967,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     62,
+     63,
+     63
+    ],
+    "SD": [
+     32,
+     35,
+     32
+    ],
+    "TT": [
+     0,
+     0,
+     30
+    ],
+    "HH": [
+     0,
+     0,
+     14
+    ],
+    "CY": [
+     5,
+     5,
+     6
+    ]
+   },
+   "final": {
+    "BD": [
+     62,
+     63,
+     63
+    ],
+    "SD": [
+     32,
+     35,
+     32
+    ],
+    "TT": [
+     0,
+     0,
+     29
+    ],
+    "HH": [
+     0,
+     0,
+     12
+    ],
+    "CY": [
+     5,
+     5,
+     5
+    ]
+   },
+   "sub": {
+    "HH": {},
+    "CY": {
+     "CY_crash>CY_crash": 5
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_Beatles",
+   "tempo_ref": 109.99,
+   "tempo_est": 109.982,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     46,
+     47,
+     47
+    ],
+    "SD": [
+     32,
+     45,
+     32
+    ],
+    "TT": [
+     16,
+     30,
+     41
+    ],
+    "HH": [
+     0,
+     0,
+     35
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "final": {
+    "BD": [
+     46,
+     47,
+     47
+    ],
+    "SD": [
+     32,
+     45,
+     32
+    ],
+    "TT": [
+     16,
+     30,
+     39
+    ],
+    "HH": [
+     0,
+     0,
+     33
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "sub": {
+    "HH": {},
+    "CY": {},
+    "TT": {
+     "TT_floor>TT_high": 16
+    }
+   }
+  },
+  {
+   "name": "MusicDelta_BebopJazz",
+   "tempo_ref": 220.02,
+   "tempo_est": 109.999,
+   "tempo": "×½",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 0.5,
+   "raw": {
+    "BD": [
+     21,
+     30,
+     60
+    ],
+    "SD": [
+     113,
+     413,
+     201
+    ],
+    "TT": [
+     0,
+     0,
+     1
+    ],
+    "HH": [
+     170,
+     186,
+     200
+    ],
+    "CY": [
+     2,
+     6,
+     2
+    ]
+   },
+   "final": {
+    "BD": [
+     20,
+     30,
+     58
+    ],
+    "SD": [
+     94,
+     413,
+     198
+    ],
+    "TT": [
+     0,
+     0,
+     1
+    ],
+    "HH": [
+     167,
+     186,
+     197
+    ],
+    "CY": [
+     2,
+     6,
+     2
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_open>HH_closed": 10,
+     "HH_closed>HH_closed": 3,
+     "HH_pedal>HH_closed": 154
+    },
+    "CY": {
+     "CY_crash>CY_crash": 2
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_Britpop",
+   "tempo_ref": 109.99,
+   "tempo_est": 110.02,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     48,
+     48,
+     50
+    ],
+    "SD": [
+     76,
+     90,
+     78
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     117,
+     118,
+     122
+    ],
+    "CY": [
+     1,
+     1,
+     1
+    ]
+   },
+   "final": {
+    "BD": [
+     48,
+     48,
+     50
+    ],
+    "SD": [
+     76,
+     90,
+     78
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     117,
+     118,
+     121
+    ],
+    "CY": [
+     1,
+     1,
+     1
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 111,
+     "HH_open>HH_closed": 6
+    },
+    "CY": {
+     "CY_crash>CY_crash": 1
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_Disco",
+   "tempo_ref": 110.0,
+   "tempo_est": 109.995,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     118,
+     118,
+     118
+    ],
+    "SD": [
+     147,
+     147,
+     147
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     728,
+     728,
+     771
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "final": {
+    "BD": [
+     118,
+     118,
+     118
+    ],
+    "SD": [
+     147,
+     147,
+     147
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     728,
+     728,
+     758
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 710,
+     "HH_open>HH_closed": 10,
+     "HH_open>HH_open": 7,
+     "HH_closed>HH_open": 1
+    },
+    "CY": {},
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_FunkJazz",
+   "tempo_ref": 110.03,
+   "tempo_est": 110.026,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     58,
+     59,
+     60
+    ],
+    "SD": [
+     106,
+     109,
+     106
+    ],
+    "TT": [
+     2,
+     2,
+     3
+    ],
+    "HH": [
+     136,
+     142,
+     145
+    ],
+    "CY": [
+     6,
+     6,
+     6
+    ]
+   },
+   "final": {
+    "BD": [
+     58,
+     59,
+     60
+    ],
+    "SD": [
+     105,
+     109,
+     105
+    ],
+    "TT": [
+     2,
+     2,
+     3
+    ],
+    "HH": [
+     136,
+     142,
+     145
+    ],
+    "CY": [
+     6,
+     6,
+     6
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 102,
+     "HH_open>HH_closed": 28,
+     "HH_open>HH_open": 6
+    },
+    "CY": {
+     "CY_crash>CY_crash": 6
+    },
+    "TT": {
+     "TT_high>TT_mid": 2
+    }
+   }
+  },
+  {
+   "name": "MusicDelta_Gospel",
+   "tempo_ref": 219.96,
+   "tempo_est": 109.991,
+   "tempo": "×½",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 0.44285714285714284,
+   "raw": {
+    "BD": [
+     140,
+     140,
+     140
+    ],
+    "SD": [
+     131,
+     137,
+     132
+    ],
+    "TT": [
+     0,
+     0,
+     22
+    ],
+    "HH": [
+     194,
+     212,
+     201
+    ],
+    "CY": [
+     10,
+     11,
+     18
+    ]
+   },
+   "final": {
+    "BD": [
+     140,
+     140,
+     140
+    ],
+    "SD": [
+     131,
+     137,
+     132
+    ],
+    "TT": [
+     0,
+     0,
+     22
+    ],
+    "HH": [
+     195,
+     212,
+     203
+    ],
+    "CY": [
+     8,
+     11,
+     11
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 169,
+     "HH_open>HH_open": 10,
+     "HH_closed>HH_open": 16
+    },
+    "CY": {
+     "CY_crash>CY_crash": 7,
+     "CY_crash>CY_ride": 1
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_Grunge",
+   "tempo_ref": 109.95,
+   "tempo_est": 109.968,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     84,
+     88,
+     84
+    ],
+    "SD": [
+     49,
+     58,
+     52
+    ],
+    "TT": [
+     9,
+     12,
+     12
+    ],
+    "HH": [
+     117,
+     120,
+     121
+    ],
+    "CY": [
+     2,
+     2,
+     4
+    ]
+   },
+   "final": {
+    "BD": [
+     84,
+     88,
+     84
+    ],
+    "SD": [
+     49,
+     58,
+     51
+    ],
+    "TT": [
+     9,
+     12,
+     12
+    ],
+    "HH": [
+     117,
+     120,
+     119
+    ],
+    "CY": [
+     2,
+     2,
+     3
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 114,
+     "HH_closed>HH_open": 1,
+     "HH_open>HH_open": 1,
+     "HH_open>HH_closed": 1
+    },
+    "CY": {
+     "CY_crash>CY_crash": 2
+    },
+    "TT": {
+     "TT_floor>TT_floor": 9
+    }
+   }
+  },
+  {
+   "name": "MusicDelta_Hendrix",
+   "tempo_ref": 110.07,
+   "tempo_est": 109.991,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     32,
+     32,
+     32
+    ],
+    "SD": [
+     32,
+     32,
+     32
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     62,
+     64,
+     63
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "final": {
+    "BD": [
+     32,
+     32,
+     32
+    ],
+    "SD": [
+     32,
+     32,
+     32
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     62,
+     64,
+     63
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 62
+    },
+    "CY": {},
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_LatinJazz",
+   "tempo_ref": 110.02,
+   "tempo_est": 110.01,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     113,
+     114,
+     116
+    ],
+    "SD": [
+     192,
+     199,
+     221
+    ],
+    "TT": [
+     0,
+     2,
+     1
+    ],
+    "HH": [
+     104,
+     179,
+     107
+    ],
+    "CY": [
+     80,
+     99,
+     140
+    ]
+   },
+   "final": {
+    "BD": [
+     113,
+     114,
+     116
+    ],
+    "SD": [
+     192,
+     199,
+     218
+    ],
+    "TT": [
+     0,
+     2,
+     1
+    ],
+    "HH": [
+     98,
+     179,
+     99
+    ],
+    "CY": [
+     89,
+     99,
+     160
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_open>HH_closed": 36,
+     "HH_closed>HH_closed": 58,
+     "HH_pedal>HH_closed": 2,
+     "HH_closed>HH_open": 1,
+     "HH_open>HH_open": 1
+    },
+    "CY": {
+     "CY_crash>CY_crash": 4,
+     "CY_ride>CY_ride": 84,
+     "CY_ride>CY_crash": 1
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_ModalJazz",
+   "tempo_ref": 110.04,
+   "tempo_est": 110.043,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     26,
+     27,
+     128
+    ],
+    "SD": [
+     213,
+     241,
+     228
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     0,
+     177,
+     0
+    ],
+    "CY": [
+     366,
+     371,
+     410
+    ]
+   },
+   "final": {
+    "BD": [
+     26,
+     27,
+     128
+    ],
+    "SD": [
+     198,
+     241,
+     221
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     0,
+     177,
+     0
+    ],
+    "CY": [
+     367,
+     371,
+     412
+    ]
+   },
+   "sub": {
+    "HH": {},
+    "CY": {
+     "CY_ride>CY_ride": 353,
+     "CY_ride>CY_crash": 2,
+     "CY_crash>CY_crash": 9,
+     "CY_crash>CY_ride": 3
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_Punk",
+   "tempo_ref": 149.95,
+   "tempo_est": 149.982,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     73,
+     73,
+     86
+    ],
+    "SD": [
+     33,
+     42,
+     34
+    ],
+    "TT": [
+     6,
+     8,
+     6
+    ],
+    "HH": [
+     20,
+     50,
+     23
+    ],
+    "CY": [
+     26,
+     33,
+     78
+    ]
+   },
+   "final": {
+    "BD": [
+     73,
+     73,
+     86
+    ],
+    "SD": [
+     33,
+     42,
+     34
+    ],
+    "TT": [
+     5,
+     8,
+     5
+    ],
+    "HH": [
+     3,
+     50,
+     3
+    ],
+    "CY": [
+     27,
+     33,
+     77
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_open>HH_closed": 1,
+     "HH_open>HH_open": 1,
+     "HH_closed>HH_closed": 1
+    },
+    "CY": {
+     "CY_crash>CY_crash": 12,
+     "CY_crash>CY_ride": 15
+    },
+    "TT": {
+     "TT_mid>TT_floor": 2,
+     "TT_floor>TT_floor": 3
+    }
+   }
+  },
+  {
+   "name": "MusicDelta_Rock",
+   "tempo_ref": 109.93,
+   "tempo_est": 109.93,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     11,
+     12,
+     11
+    ],
+    "SD": [
+     12,
+     12,
+     12
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     47,
+     48,
+     49
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "final": {
+    "BD": [
+     11,
+     12,
+     11
+    ],
+    "SD": [
+     12,
+     12,
+     12
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     47,
+     48,
+     49
+    ],
+    "CY": [
+     0,
+     0,
+     0
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 46,
+     "HH_open>HH_closed": 1
+    },
+    "CY": {},
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_Shadows",
+   "tempo_ref": 110.14,
+   "tempo_est": 110.088,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     31,
+     31,
+     32
+    ],
+    "SD": [
+     31,
+     31,
+     31
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     0,
+     0,
+     0
+    ],
+    "CY": [
+     110,
+     118,
+     114
+    ]
+   },
+   "final": {
+    "BD": [
+     31,
+     31,
+     32
+    ],
+    "SD": [
+     31,
+     31,
+     31
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     0,
+     0,
+     0
+    ],
+    "CY": [
+     115,
+     118,
+     121
+    ]
+   },
+   "sub": {
+    "HH": {},
+    "CY": {
+     "CY_crash>CY_crash": 5,
+     "CY_ride>CY_ride": 102,
+     "CY_bell>CY_ride": 6,
+     "CY_crash>CY_ride": 1,
+     "CY_ride>CY_crash": 1
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_SpeedMetal",
+   "tempo_ref": 110.01,
+   "tempo_est": 110.633,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 0.0,
+   "raw": {
+    "BD": [
+     111,
+     114,
+     113
+    ],
+    "SD": [
+     63,
+     67,
+     64
+    ],
+    "TT": [
+     0,
+     0,
+     2
+    ],
+    "HH": [
+     92,
+     105,
+     94
+    ],
+    "CY": [
+     4,
+     4,
+     17
+    ]
+   },
+   "final": {
+    "BD": [
+     79,
+     114,
+     113
+    ],
+    "SD": [
+     47,
+     67,
+     64
+    ],
+    "TT": [
+     0,
+     0,
+     2
+    ],
+    "HH": [
+     55,
+     105,
+     77
+    ],
+    "CY": [
+     3,
+     4,
+     7
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_closed": 41,
+     "HH_closed>HH_open": 6,
+     "HH_open>HH_open": 8
+    },
+    "CY": {
+     "CY_crash>CY_crash": 3
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_SwingJazz",
+   "tempo_ref": 110.01,
+   "tempo_est": 109.996,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     81,
+     82,
+     82
+    ],
+    "SD": [
+     92,
+     200,
+     104
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     79,
+     85,
+     97
+    ],
+    "CY": [
+     1,
+     4,
+     2
+    ]
+   },
+   "final": {
+    "BD": [
+     80,
+     82,
+     82
+    ],
+    "SD": [
+     82,
+     200,
+     103
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     77,
+     85,
+     93
+    ],
+    "CY": [
+     1,
+     4,
+     2
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_pedal>HH_closed": 73,
+     "HH_open>HH_closed": 4
+    },
+    "CY": {
+     "CY_crash>CY_crash": 1
+    },
+    "TT": {}
+   }
+  },
+  {
+   "name": "MusicDelta_Zeppelin",
+   "tempo_ref": 110.21,
+   "tempo_est": 110.786,
+   "tempo": "✓",
+   "meter_ref": "4/4",
+   "meter_est": "4/4",
+   "meter_ok": true,
+   "downbeat": 1.0,
+   "raw": {
+    "BD": [
+     37,
+     37,
+     37
+    ],
+    "SD": [
+     18,
+     24,
+     19
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     53,
+     61,
+     55
+    ],
+    "CY": [
+     1,
+     2,
+     2
+    ]
+   },
+   "final": {
+    "BD": [
+     22,
+     37,
+     37
+    ],
+    "SD": [
+     13,
+     24,
+     19
+    ],
+    "TT": [
+     0,
+     0,
+     0
+    ],
+    "HH": [
+     35,
+     61,
+     52
+    ],
+    "CY": [
+     1,
+     2,
+     1
+    ]
+   },
+   "sub": {
+    "HH": {
+     "HH_closed>HH_open": 11,
+     "HH_closed>HH_closed": 23,
+     "HH_open>HH_closed": 1
+    },
+    "CY": {
+     "CY_crash>CY_crash": 1
+    },
+    "TT": {}
+   }
+  }
+ ],
+ "failures": [
+  [
+   "A12_swing_160",
+   "TypeError: Object of type int64 is not JSON serializable"
+  ],
+  [
+   "MusicDelta_CoolJazz",
+   "TypeError: Object of type int64 is not JSON serializable"
+  ],
+  [
+   "MusicDelta_Country1",
+   "TypeError: Object of type int64 is not JSON serializable"
+  ],
+  [
+   "MusicDelta_FreeJazz",
+   "TypeError: Object of type int64 is not JSON serializable"
+  ],
+  [
+   "MusicDelta_FusionJazz",
+   "TypeError: Object of type int64 is not JSON serializable"
+  ],
+  [
+   "MusicDelta_Reggae",
+   "TypeError: Object of type int64 is not JSON serializable"
+  ],
+  [
+   "MusicDelta_Rockabilly",
+   "TypeError: Object of type int64 is not JSON serializable"
+  ]
+ ]
+}

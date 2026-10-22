@@ -19,7 +19,7 @@ from sklearn.model_selection import KFold
 from sklearn.preprocessing import StandardScaler
 
 from .drumsep import STEMS
-from .grid import Grid
+from .grid import SLOTS_PER_16TH, Grid
 from .score import Note
 
 log = logging.getLogger(__name__)
@@ -50,13 +50,13 @@ def _ride_crash_margin(mono, t, downbeat):
     return 0.5 * float(np.log((inc["ride"] + eps) / (inc["crash"] + eps)))
 
 
-def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False) -> list[Note]:
+def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False, hits=None) -> list[Note]:
     """no_ride：用户确认本曲没有 ride 时，判为 ride 的计时镲片一律改记为开镲（踩镲大类）。
     test2 的半开踩镲计时，ADTOF、DrumSep 踩镲轨能量比、高频平坦度都把它当成吊镲类（音色接近 ride），
     仅凭音频无法可靠区分，故交给用户这一首歌级的判断。"""
     # 只取用到的镲片三轨与嗵鼓轨；缓存为 float16，先转 float32 再求和（float16 直接求平均很慢：test3 2.5 秒 → 约 0.1 秒）
     mono = {k: (0.5 * (v[0].astype(np.float32) + v[1].astype(np.float32)) if v.ndim == 2 else v.astype(np.float32))
-            for k, v in stems.items() if k in ("hh", "ride", "crash", "toms")}
+            for k, v in stems.items() if k in ("hh", "ride", "crash", "toms", "snare")}
     cy = [n for n in notes if n.cls == "CY"]
     margin = {}                                   # log(ride 能量 / crash 能量)：>0 偏 ride
     for n in cy:
@@ -66,8 +66,12 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False)
     notes = _hh_boundary(notes, grid, mono)
     sections = _hh_open(notes, grid, mono)
     notes = _open_section_cymbals(notes, grid, mono, sections)
+    if hits is not None:
+        notes = _ride_offbeat_fill(notes, grid, hits)
     cy = [n for n in notes if n.cls == "CY"]
+    notes = _tom_verify(notes, grid, mono["toms"])
     _tom_pitch(notes, grid, mono["toms"])
+    _snare_ghost(notes, grid, mono["snare"])
     counts = {s: sum(n.sub == s for n in cy) for s in ("CY_ride", "CY_crash")}
     log.info(f"  细分 吊镲类：ride {counts['CY_ride']}，crash {counts['CY_crash']}")
     if no_ride:
@@ -315,6 +319,74 @@ def _tom_groups(semis):
             lab = [int(np.searchsorted(bounds, r, side="right")) for r in order]
             return lab, centers[::-1]
     return [0] * n, [float(np.median(x))]
+
+
+RIDE_FILL_MIN = 0.15     # ride 计时小节反拍补音的激活下限（吊镲门槛 0.30 的一半）
+RIDE_FILL_WINDOW = 0.015 # ±15ms：±30ms 在快歌中会碰到相邻击打（合成 A02 误补 18 → 6，test 补对数不变）
+
+
+def _ride_offbeat_fill(notes, grid, hits):
+    """ride 8 分计时补反拍：正拍（四分音符位置）至少 n-1 个是 ride 的小节，空着的 8 分反拍（无踩镲 / 吊镲）
+    吊镲激活 ≥ RIDE_FILL_MIN 就补 ride。test 第 58~70 小节反拍激活多在 0.13~0.38，大部分低于门槛而丢失，
+    相邻小节同位置同样漏，按节奏型投票补不回（用户指出）；test 补对 60、补错 1。
+    放在细分之后、只认 ride：放在后处理时 test2 四分音符开镲段落（当时仍记作吊镲）被误补，V4 78.3% → 76.8%。"""
+    spb_beat = grid.slots_per_beat
+    if spb_beat != 4 * SLOTS_PER_16TH:
+        return notes
+    spb, bpb = grid.slots_per_bar, grid.beats_per_bar
+    ride = {n.slot for n in notes if n.cls == "CY" and n.sub == "CY_ride"}
+    busy = {n.slot for n in notes if n.cls in ("CY", "HH")}
+    added = []
+    for bar in {s // spb for s in ride}:
+        beats = [bar * spb + k * spb_beat for k in range(bpb)]
+        if sum(s in ride for s in beats) < max(2, bpb - 1):
+            continue
+        for s in beats:
+            off = s + spb_beat // 2
+            if off not in busy:
+                a = hits.activation_near("CY", grid.slot_time(off), RIDE_FILL_WINDOW)
+                if a >= RIDE_FILL_MIN:
+                    added.append(Note(off, "CY", a, sub="CY_ride"))
+    if added:
+        log.info(f"  细分 ride 计时补反拍：{len(added)} 个")
+    return sorted(notes + added, key=lambda n: (n.slot, n.cls))
+
+
+TOM_MIN_REL = 0.05       # 嗵鼓轨能量 < 本曲嗵鼓音符能量 90 分位 × 5% → 视为误判删除
+
+
+def _tom_verify(notes, grid, toms):
+    """用 DrumSep 嗵鼓轨复核嗵鼓：嗵鼓轨在击点处几乎无声的嗵鼓音符，多是底鼓尾音或其他乐器被转写模型认成嗵鼓
+    （test 第 82~85 小节，用户指出：假嗵鼓处嗵鼓轨约 0.001，真嗵鼓 0.05~0.09）。
+    原始击点上：test 删假 68/89、误删真 1/28；test2 删假 8/21、误删真 1/222；合成 8/8、0/576；MDB 33/104、0/48。"""
+    tt = [n for n in notes if n.cls == "TT"]
+    if len(tt) < 5:
+        return notes
+    e = {id(n): _rms(toms, grid.slot_time(n.slot) - 0.01, grid.slot_time(n.slot) + 0.08) for n in tt}
+    ref = np.percentile(list(e.values()), 90)
+    drop = {k for k, v in e.items() if v < TOM_MIN_REL * ref}
+    if drop:
+        log.info(f"  细分 嗵鼓复核：嗵鼓轨无声的 {len(drop)} 个嗵鼓删除")
+    return [n for n in notes if id(n) not in drop]
+
+
+GHOST_REL = 0.4          # 军鼓轨起音 < 本曲军鼓起音中位数 × 0.4 → 鬼音
+
+
+def _snare_ghost(notes, grid, snare):
+    """军鼓鬼音：转写模型的置信度不反映力度（test2 鬼音与正常军鼓的置信度相同），改看 DrumSep 军鼓轨起音音量。
+    test2 鬼音相对音量 0.26~0.44、正常军鼓 1% 分位 0.55；MDB 找回 82%（183/223），误判 144/1584（其中 58 个为刷子）。"""
+    sd = [n for n in notes if n.cls == "SD" and n.sub != "SD_rim"]
+    if len(sd) < 10:
+        return
+    e = {id(n): _rms(snare, grid.slot_time(n.slot) - 0.005, grid.slot_time(n.slot) + 0.04) for n in sd}
+    med = float(np.median(list(e.values())))
+    k = 0
+    for n in sd:
+        if e[id(n)] < GHOST_REL * med:
+            n.sub = "SD_ghost"
+            k += 1
+    log.info(f"  细分 军鼓鬼音：{k} 个")
 
 
 def _tom_pitch(notes, grid, toms):

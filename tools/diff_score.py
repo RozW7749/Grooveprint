@@ -34,14 +34,16 @@ def key(sub):
 
 
 def notes_by_slot(path):
-    """MIDI → {16 分格: {比对键: 音符号}}，以及 ticks_per_beat。"""
+    """MIDI → {16 分格: {比对键: 音符号}}、ticks_per_beat，以及 {(16 分格, 音符号): 实际 tick}（连音音符不在 16 分格上）。"""
     mf = mido.MidiFile(str(path))
-    out, t = defaultdict(dict), 0
+    out, ticks, t = defaultdict(dict), {}, 0
     for msg in mido.merge_tracks(mf.tracks):
         t += msg.time
         if msg.type == "note_on" and msg.velocity > 0 and msg.note in GM_TO_SUB:
-            out[round(t * 4 / mf.ticks_per_beat)][key(GM_TO_SUB[msg.note])] = msg.note
-    return out, mf.ticks_per_beat
+            s = round(t * 4 / mf.ticks_per_beat)
+            out[s][key(GM_TO_SUB[msg.note])] = msg.note
+            ticks[(s, msg.note)] = t
+    return out, mf.ticks_per_beat, ticks
 
 
 def run_musescore(src, dst):
@@ -94,10 +96,26 @@ def main():
     args = ap.parse_args()
     out_path = args.o or args.est.with_name("drums_diff.mscz")
 
-    est, tpb = notes_by_slot(args.est)
-    ref, _ = notes_by_slot(args.ref)
+    est, tpb, est_ticks = notes_by_slot(args.est)
+    ref, _, _ = notes_by_slot(args.ref)
     off = best_offset({s: set(v) for s, v in ref.items()}, {s: set(v) for s, v in est.items()})
     ref = {s - off: v for s, v in ref.items()}                     # 换到输出谱的格号
+    # 摇摆小节：输出按约定记为平直 8 分，参考谱（演奏 MIDI 或三连记法）的摇摆反拍在拍内 2/3，取整后落在第 4 个 16 分格
+    # → 并回第 3 格（8 分反拍）再比对
+    ana = args.est.with_name("analysis.json")
+    swing = set()
+    if ana.exists():
+        import json
+        a = json.loads(ana.read_text(encoding="utf-8"))
+        if a.get("meter") != "6/8":
+            spb0 = {"4/4": 16, "3/4": 12}.get(a.get("meter"), 16)
+            swing = {b for x, z in a.get("swing_bars", []) for b in range(x - 1, z)}
+    if swing:
+        moved = defaultdict(dict)
+        for s, v in ref.items():
+            t = s - 1 if s // spb0 in swing and s % 4 == 3 else s
+            moved[t].update(v)
+        ref = dict(moved)
     red, blue = set(), {}                                          # (tick, 音符号)
     stats = defaultdict(lambda: [0, 0, 0])                         # 键 → [一致, 多, 漏]
     for s in set(est) | set(ref):
@@ -107,7 +125,7 @@ def main():
                 stats[k][0] += 1
             elif k in e:
                 stats[k][1] += 1
-                red.add((s * tpb // 4, e[k]))
+                red.add((est_ticks.get((s, e[k]), s * tpb // 4), e[k]))
             else:
                 stats[k][2] += 1
                 sub = GM_TO_SUB[r[k]]

@@ -1,3 +1,5 @@
+> 2026-10-23：GMD 爵士华尔兹命名为 **test4**（音频 test4.wav，参考 tests/references/test4_reference.mid，来源 Groove MIDI Dataset，CC BY 4.0，Google LLC）。
+
 # M5 验收曲目与参考段落
 
 PRD §3：3 首（流行 / 摇滚 / 爵士，合计覆盖 4/4、3/4、6/8），每首 3 段各 8 小节（主歌、副歌、含 fill 段落）。

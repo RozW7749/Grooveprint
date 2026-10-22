@@ -223,6 +223,15 @@ def _choose_meter(beats, d, interval, times):
     triple = near((1 / 6, 1 / 3, 2 / 3, 5 / 6))
     duple = near((1 / 8, 1 / 4, 3 / 8, 5 / 8, 3 / 4, 7 / 8))
     model = _beats_per_interval(beats, d, interval)
+    # 计时镲片复核：三拍子的计时镲片落在小节 1/3、2/3（每拍），四拍子落在 1/4、3/4；容差收紧到 0.012 小节。
+    # 爵士华尔兹（test4）的底鼓 / 军鼓多在摇摆反拍（小节 0.22、0.56、0.89），贴近二分位置被判为 4/4；
+    # 镲片 1/3+2/3 处 63 个、1/4+3/4 处 1 个。测试套件与 test~test3 共 39 首中仅此一首触发。
+    cym = _bar_positions(times, ("HH", "CY"), d, interval)
+    tight = lambda pts: sum(int(np.sum(np.abs(cym - p) < 0.012)) for p in pts)
+    cym3, cym4 = tight((1 / 3, 2 / 3)), tight((1 / 4, 3 / 4))
+    if cym3 >= 20 and 8 * cym4 <= cym3 and not triple > 1.5 * duple:
+        log.info(f"  拍号依据：计时镲片在小节 1/3、2/3 处 {cym3} vs 1/4、3/4 处 {cym4} → 三拍子类")
+        triple, duple = max(triple, 8), 0
     if triple > 1.5 * duple and triple >= 8:
         sd = _bar_positions(times, ("SD",), d, interval)
         mid = np.sum(np.abs(sd - 0.5) < 0.025)
