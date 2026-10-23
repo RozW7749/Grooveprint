@@ -50,10 +50,8 @@ def _ride_crash_margin(mono, t, downbeat):
     return 0.5 * float(np.log((inc["ride"] + eps) / (inc["crash"] + eps)))
 
 
-def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False, hits=None) -> list[Note]:
-    """no_ride：用户确认本曲没有 ride 时，判为 ride 的计时镲片一律改记为开镲（踩镲大类）。
-    test2 的半开踩镲计时，ADTOF、DrumSep 踩镲轨能量比、高频平坦度都把它当成吊镲类（音色接近 ride），
-    仅凭音频无法可靠区分，故交给用户这一首歌级的判断。"""
+def subdivide(notes: list[Note], grid: Grid, stems: dict, hits=None) -> list[Note]:
+    """给已识别的音符贴细分类别（大类以 ADTOF 为准）。hits：转写模型输出，ride 计时补反拍时查激活值。"""
     # 只取用到的镲片三轨与嗵鼓轨；缓存为 float16，先转 float32 再求和（float16 直接求平均很慢：test3 2.5 秒 → 约 0.1 秒）
     mono = {k: (0.5 * (v[0].astype(np.float32) + v[1].astype(np.float32)) if v.ndim == 2 else v.astype(np.float32))
             for k, v in stems.items() if k in ("hh", "ride", "crash", "toms", "snare")}
@@ -75,11 +73,6 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False,
     _snare_ghost(notes, grid, mono["snare"])
     counts = {s: sum(n.sub == s for n in cy) for s in ("CY_ride", "CY_crash")}
     log.info(f"  细分 吊镲类：ride {counts['CY_ride']}，crash {counts['CY_crash']}")
-    if no_ride:
-        for n in cy:
-            if n.sub == "CY_ride":
-                n.cls, n.sub = "HH", "HH_open"
-        log.info(f"  --no-ride：{counts['CY_ride']} 个 ride 改记为开镲")
     return notes
 
 
@@ -459,9 +452,14 @@ def _tom_pitch(notes, grid, toms):
     log.info(f"  细分 嗵鼓：{len(centers)} 组（{hz}）→ " + "/".join(f"{nm} {sum(g == j for g in lab)}" for j, nm in enumerate(names)))
 
 
-def load_or_separate(drums_path, cache_path, device, reuse: bool) -> dict:
-    """DrumSep 6 轨：reuse 且有缓存时直接读缓存（float16，约为鼓轨大小的 3 倍），否则分离并写缓存。"""
-    if reuse and cache_path.exists():
+def load_or_separate(drums_path, cache_path, device, reuse: bool, source_model: str = "htdemucs") -> dict:
+    """DrumSep 6 轨：reuse 且缓存来自同一分轨模型的鼓轨时直接读缓存（float16，约为鼓轨大小的 3 倍），否则分离并写缓存。
+    缓存来源记在同目录 stems.json 的 "drumsep.npy" 项。"""
+    import json
+    from .separate import MANIFEST
+    manifest_path = cache_path.parent / MANIFEST
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    if reuse and cache_path.exists() and manifest.get("drumsep.npy") == source_model:
         log.info(f"  复用 DrumSep 缓存：{cache_path}")
         return dict(zip(STEMS, np.load(cache_path)))
     import torch
@@ -473,4 +471,6 @@ def load_or_separate(drums_path, cache_path, device, reuse: bool) -> dict:
     if device == "cuda":
         torch.cuda.empty_cache()
     np.save(cache_path, np.stack([out[s] for s in STEMS]).astype(np.float16))
+    manifest["drumsep.npy"] = source_model
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     return out

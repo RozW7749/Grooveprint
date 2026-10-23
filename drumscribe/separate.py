@@ -1,7 +1,10 @@
 """鼓分轨（M1）：从混音中分离出鼓。
 
-可选模型（--sep-model）：
-- htdemucs（默认）：Demucs v4
+可选方式（--sep-model）：
+- combo（默认）：BS-Roformer 鼓轨用于转写并作为输出的 drums.wav；htdemucs 鼓轨另存为 drums_htdemucs.wav，供 DrumSep 细分。
+  模型对比（log.md 2026-10-23）：BS-Roformer 鼓轨更干净，转写更准（test V4 75.8% → 80.1%）；但 DrumSep 对输入鼓轨敏感，
+  在 BS 鼓轨上会把部分 ride 分到踩镲轨（test3 第 40 小节）。组合方案：test 79.9%、test2 81.2% → 81.7%，细分正确率不降
+- htdemucs：Demucs v4（最快，约为 combo 的 1/6 耗时）
 - htdemucs_ft：Demucs v4 各音轨微调版（4 个模型取其一的鼓模型组合，约慢 4 倍）
 - bsroformer_sw：BS-Roformer SW 6 轨（jarredou，MIT；MVSEP 多曲排行鼓 SDR 约 14.1，可本地使用的最高者）。
   权重 third_party/bsroformer/BS-Rofo-SW-Fixed.ckpt（HuggingFace Blakus/bs_roformer_sw_6stem，原作者账号已注销后的重传），
@@ -25,7 +28,8 @@ from demucs.pretrained import get_model  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-SEP_MODELS = ("htdemucs", "htdemucs_ft", "bsroformer_sw")
+SEP_MODELS = ("combo", "htdemucs", "htdemucs_ft", "bsroformer_sw")
+MANIFEST = "stems.json"     # 记录各鼓轨文件由哪个模型产生；--reuse-stem 只复用模型对得上的文件
 ROFORMER_DIR = Path(__file__).resolve().parents[1] / "third_party" / "bsroformer"
 
 
@@ -98,3 +102,45 @@ def _separate_roformer(model, mix: np.ndarray, device: str) -> np.ndarray:
         if device == "cuda":
             torch.cuda.empty_cache()
     return out[model.sources.index("drums")]
+
+
+def prepare_stems(audio_path, song_dir: Path, mode: str, device: str, reuse: bool):
+    """准备鼓轨，返回 (转写用鼓轨, 细分用鼓轨, 细分用鼓轨的模型名)，前两者可为同一文件。
+
+    combo：转写 = drums.wav（bsroformer_sw），细分 = drums_htdemucs.wav（htdemucs）；其他：两者都是 drums.wav。
+    没有 stems.json 的旧输出目录，其 drums.wav 均由 htdemucs 产生（2026-10 之前的唯一模型），按此识别。
+    """
+    import json
+    from .audio import load_audio, save_wav
+    manifest_path = song_dir / MANIFEST
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    else:
+        manifest = {"drums.wav": "htdemucs"} if (song_dir / "drums.wav").exists() else {}
+        if (song_dir / "drumsep.npy").exists():
+            manifest["drumsep.npy"] = "htdemucs"
+    if mode == "combo":
+        plan = {"drums.wav": "bsroformer_sw", "drums_htdemucs.wav": "htdemucs"}
+        # 旧目录的 htdemucs 鼓轨挪作细分用，省去一次分轨
+        if reuse and manifest.get("drums.wav") == "htdemucs" and "drums_htdemucs.wav" not in manifest:
+            (song_dir / "drums.wav").replace(song_dir / "drums_htdemucs.wav")
+            manifest["drums_htdemucs.wav"] = manifest.pop("drums.wav")
+    else:
+        plan = {"drums.wav": mode}
+    for name, model_name in plan.items():
+        path = song_dir / name
+        if reuse and path.exists() and manifest.get(name) == model_name:
+            log.info(f"  复用已有鼓轨：{path}（{model_name}）")
+            continue
+        model = load_separator(model_name)
+        mix = load_audio(audio_path, model.samplerate, model.audio_channels)
+        log.info(f"  分轨 {model_name}（时长 {mix.shape[1] / model.samplerate:.1f} 秒）……")
+        save_wav(path, separate_drums(model, mix, device), model.samplerate)
+        del model
+        if device == "cuda":
+            torch.cuda.empty_cache()
+        manifest[name] = model_name
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    sub = "drums_htdemucs.wav" if mode == "combo" else "drums.wav"
+    return song_dir / "drums.wav", song_dir / sub, plan.get(sub, mode)

@@ -17,7 +17,7 @@ from .midi import write_drum_midi
 from .postprocess import postprocess
 from .subdivide import load_or_separate, subdivide
 from .score import quantize
-from .separate import SEP_MODELS, load_separator, separate_drums
+from .separate import SEP_MODELS, prepare_stems
 from .transcribe import SAMPLERATE, build_input, load_transcriber, transcribe
 
 
@@ -25,12 +25,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="drumscribe", description="从歌曲中分离鼓轨并转写为鼓 MIDI")
     parser.add_argument("input", type=Path, help="输入音频（MP3 或 WAV）")
     parser.add_argument("-o", "--out", type=Path, default=Path("output"), help="输出目录（默认 ./output）")
-    parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有 drums.wav 时跳过分轨")
+    parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有同一模型的鼓轨时跳过分轨")
     parser.add_argument("--no-post", action="store_true", help="跳过后处理（用于对比）")
-    parser.add_argument("--sep-model", default="htdemucs", choices=SEP_MODELS, help="鼓分轨模型（默认 htdemucs）")
+    parser.add_argument("--sep-model", default="combo", choices=SEP_MODELS,
+                        help="鼓分轨：combo（默认，BS-Roformer 转写 + htdemucs 细分，较慢）/ htdemucs（快）/ 其他单模型")
     parser.add_argument("--no-subdivide", action="store_true", help="跳过镲片/嗵鼓细分（不运行 DrumSep）")
-    parser.add_argument("--no-ride", action="store_true",
-                        help="本曲没有 ride：计时的吊镲类音符改记为开镲（半开踩镲计时常被误判为 ride）")
     parser.add_argument("--cpu", action="store_true", help="强制使用 CPU")
     args = parser.parse_args(argv)
 
@@ -46,18 +45,8 @@ def main(argv=None):
     t0 = time.time()
 
     # 1. 分轨
-    if args.reuse_stem and drums_path.exists():
-        log.info(f"[1/4] 复用已有鼓轨：{drums_path}")
-    else:
-        model = load_separator(args.sep_model)
-        assert model.samplerate == SAMPLERATE
-        mix_stereo = load_audio(args.input, model.samplerate, model.audio_channels)
-        log.info(f"[1/4] 分轨（时长 {mix_stereo.shape[1] / model.samplerate:.1f} 秒）……")
-        drums = separate_drums(model, mix_stereo, device)
-        save_wav(drums_path, drums, model.samplerate)
-        del model
-        if device == "cuda":
-            torch.cuda.empty_cache()
+    log.info("[1/4] 分轨……")
+    drums_path, sub_drums_path, sub_model = prepare_stems(args.input, song_dir, args.sep_model, device, args.reuse_stem)
 
     # 2. 转写
     # 混音与鼓轨必须走同一条解码/降为单声道的路径：ffmpeg 的立体声→单声道增益与直接取平均不同，
@@ -91,8 +80,8 @@ def main(argv=None):
         notes = postprocess(notes, hits, grid)
     if not args.no_subdivide:
         log.info("  细分：DrumSep 鼓件分离……")
-        stems = load_or_separate(drums_path, song_dir / "drumsep.npy", device, args.reuse_stem)
-        notes = subdivide(notes, grid, stems, no_ride=args.no_ride, hits=hits)
+        stems = load_or_separate(sub_drums_path, song_dir / "drumsep.npy", device, args.reuse_stem, sub_model)
+        notes = subdivide(notes, grid, stems, hits=hits)
     midi_path = song_dir / "drums.mid"
     bars = write_drum_midi(notes, grid, midi_path)
     log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")
