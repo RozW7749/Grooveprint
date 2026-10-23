@@ -27,6 +27,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="drumscribe", description="从歌曲中分离鼓轨并转写为鼓 MIDI")
     parser.add_argument("input", type=Path, help="输入音频（MP3 或 WAV）")
     parser.add_argument("-o", "--out", type=Path, default=Path("output"), help="输出目录（默认 ./output）")
+    parser.add_argument("--name", default=None, help="输出子目录名（默认取音频文件名）")
     parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有同一模型的鼓轨时跳过分轨")
     parser.add_argument("--no-post", action="store_true", help="跳过后处理（用于对比）")
     parser.add_argument("--sep-model", default="combo", choices=SEP_MODELS,
@@ -43,7 +44,7 @@ def main(argv=None):
     log = logging.getLogger("drumscribe")
 
     device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
-    song_dir = args.out / args.input.stem
+    song_dir = args.out / (args.name or args.input.stem)
     drums_path = song_dir / "drums.wav"
     log.info(f"输入：{args.input}\n设备：{device}\n输出目录：{song_dir}")
     t0 = time.time()

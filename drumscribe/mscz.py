@@ -36,7 +36,9 @@ def export_mscz(midi_path: Path, swing_bars: list, bars: int, musescore: str | N
         log.info("  未找到 MuseScore，跳过 .mscz（可设置环境变量 MUSESCORE）")
         return None
     mscz = Path(midi_path).with_suffix(".mscz")
-    subprocess.run([musescore, "-o", str(mscz), str(midi_path)], capture_output=True, timeout=300)
+    # 去掉可能继承来的 Qt 平台变量：MuseScore 本身是 Qt 程序，QT_QPA_PLATFORM=offscreen 时导出会失败
+    env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}
+    subprocess.run([musescore, "-o", str(mscz), str(midi_path)], capture_output=True, timeout=300, env=env)
     if not mscz.exists():
         log.warning("  MuseScore 导出 .mscz 失败")
         return None

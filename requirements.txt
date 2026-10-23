@@ -31,3 +31,6 @@ scikit-learn==1.9.1   # 歌内踩镲/吊镲边界（Ledoit-Wolf 协方差，运�
 #   （sha256 24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e）及同目录 BS-Rofo-SW-Fixed.yaml
 einops==0.8.2
 rotary-embedding-torch==0.9.1
+# 桌面界面（gui/，PRD F5）：界面库与打包工具，只在使用 / 打包界面时需要
+PySide6==6.12.0
+pyinstaller==6.22.3

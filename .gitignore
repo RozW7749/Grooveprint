@@ -17,3 +17,7 @@ __pycache__/
 
 # 本机 Claude Code 设置
 .claude/settings.local.json
+
+# 桌面界面打包产物（python gui/build.py 重新生成）
+build/
+dist/

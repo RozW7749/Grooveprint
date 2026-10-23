@@ -71,7 +71,7 @@
 - M8 节奏记谱（v0.5 新增，排在 M7 之后）：Swing/Shuffle 标记、3 连音系列 —— **基本完成**：摇摆段落按平直 8 分记谱 + .mscz 中 Swing 标记、8 分三连、6 连音；四分三连待做
 - M5 评估：按 §3 在 3 首歌上跑全部验收项，出报告，更新 PRD —— 待用户提供 test5~8 与细化的评价标准；现有 test、test2、test3（无参考谱）、test4（GMD 爵士华尔兹 3/4）
 - M6（可选）：一条命令跑通全流程，补 README —— **完成（v0.9）**：一条命令输出 MIDI、.mscz、鼓分轨；README、流程图、处理步骤清单（docs/）
-- M9 桌面界面（v0.9 新增，F5）：窗口化交互 + 打包为 .exe，见 docs/frontend.md
+- M9 桌面界面（v0.9 新增，F5）：窗口化交互 + 打包为 .exe，见 docs/frontend.md —— **完成（本机启动器）**：PySide6 窗口，dist/drumscribe.exe 约 46 MB，调用本机 conda 环境
 
 ## 9. 变更记录
 - v0.1：初稿

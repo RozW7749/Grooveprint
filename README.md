@@ -7,6 +7,14 @@
 
 ## 使用
 
+### 桌面界面
+
+双击 `dist\drumscribe.exe`（首次需先打包：`python guiuild.py`）：把歌曲拖进窗口 → 选择模式（精确 / 快速）→ 开始。
+窗口显示各阶段进度，完成后可一键在 MuseScore 中打开、打开文件夹、播放鼓轨；同名歌曲自动编号为 `歌名re2`……，不覆盖旧结果。
+也可以直接把音频文件拖到 exe 图标上启动。exe 只含界面，处理时调用本机 conda 环境，所以改了处理流程不必重新打包。
+
+### 命令行
+
 在项目目录下运行：
 
 ```
@@ -28,6 +36,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
 | 选项 | 作用 |
 |---|---|
 | `-o 目录` | 输出目录（默认 `output`） |
+| `--name 名称` | 输出子目录名（默认取音频文件名） |
 | `--sep-model` | 鼓分轨：`combo`（默认，BS-Roformer 转写 + htdemucs 细分，最准）/ `htdemucs`（快）/ `bsroformer_sw` / `htdemucs_ft` |
 | `--reuse-stem` | 输出目录里已有同一模型的鼓轨与细分缓存时直接复用（`stems.json` 记录来源） |
 | `--no-mscz` | 不导出 .mscz（找不到 MuseScore 时自动跳过；也可用环境变量 `MUSESCORE` 指定路径） |
@@ -81,6 +90,7 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
 | `drumscribe/midi.py`、`drumscribe/mscz.py` | 写 MIDI；导出 MuseScore 谱 |
 | `drumscribe/evaluate.py` | 参考谱逐格评估 |
 | `drumscribe/vendor/` | 第三方模型结构代码（MDX23C、BS-Roformer，MIT） |
+| `gui/` | 桌面界面（PySide6）与打包脚本 |
 | `tools/`、`tests/` | 评估工具；测试套件 |
 | `docs/` | 流程图、处理步骤清单、前端方案草案 |
 | `spikes/` | 已归档的实验脚本，保留以便复现 log.md 中的结论，不随正式代码维护 |

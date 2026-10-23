@@ -640,6 +640,18 @@ F1 = 5 类大类、±50ms、逐音累加；V4 = 底鼓 / 军鼓 / 踩镲 / ride 
   docs/postprocess.md 列出网格、量化、6 条后处理、9 步细分、输出的全部步骤与参数；docs/frontend.md 前端交互方案草案
 - README 重写；PRD 升为 v0.9
 
+## 2026-10-23 M9 桌面界面（PRD F5）
+
+用户要求封装为交互界面，不用网页，用 exe + 窗口；选定**本机启动器 + PySide6**（不做完整独立包）。
+- gui/app.py：拖入 / 选择歌曲（可排队）、精确 / 快速模式、输出目录、开始 / 取消；按日志行点亮 7 个阶段，进度条按阶段耗时估算；
+  结果摘要（读 analysis.json）、在 MuseScore 中打开、打开文件夹、播放鼓轨；历史列表；出错时展开日志并可复制
+- 处理在独立进程中运行本机环境的 `pythonw -m drumscribe`（无命令行窗口），结果与命令行一致；新增 `--name` 指定输出子目录，
+  界面据此实现"同名歌曲自动编号 歌名reN、不覆盖旧结果"；取消时在目录中写"未完成.txt"
+- 设置存 %APPDATA%/drumscribe/settings.json；首次启动自动查找项目目录与 Python，找不到时让用户选择
+- 打包 gui/build.py（PyInstaller 单文件、无窗口、排除用不到的 Qt 模块）→ dist/drumscribe.exe 46 MB
+- 测试：无窗口模式下完整跑通一首合成曲目（快速模式 42 秒，7 个阶段、结果、历史、.mscz 均正常）；exe 冒烟测试自动识别环境正常
+- 修正：MuseScore 是 Qt 程序，继承 QT_QPA_PLATFORM=offscreen 时导出 .mscz 会失败，调用时去掉该变量
+
 ## 未解决问题（待评估排期）
 - 段落外零星开镲：已加晚段余音规则（2026-10-23），test2 仍有 23 个开镲记为闭镲；脚踩未做
 - 军鼓边击（rim shot / cross stick）未区分（DrumSep 无专门轨道，ADTOF 只给军鼓大类）；鬼音已做
