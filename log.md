@@ -570,6 +570,28 @@ ride 补音初版放在后处理：test2 的四分音符开镲段落当时仍记
 测试套件（tests/results/ 下 known_fix）：合成全部不变；MDB 合计 F 0.79 → 0.80。
 输出：testre3、test2re14、test3re14、test4re2。test4 V4 14.8%：踩镲 171 个（几乎全是脚踩）只出 1 个；ride 被判为 crash 58 个。
 
+## 2026-10-23 竞品调研（开源模型、学术进展、商用产品）
+
+**学术 / 开源（标准口径：5 类、±50ms、音符级 F）**
+- ADTOF（本项目所用）仍是公开可用的最强判别式模型：MDB 0.87、IDMT 0.95（Noise-to-Notes 论文复测，arXiv 2509.21739）
+- Noise-to-Notes（Sony，2025，扩散模型 + MERT 特征，含力度）：MDB 0.88、IDMT 0.95，仅比 ADTOF 高约 1 个点；未见公开权重
+- Riley & Dixon（ISMIR 2024 LBD，arXiv 2509.24853）：**ADTOF + DrumSep（同一 jarredou 模型）后处理，与本项目思路相同**：
+  5 类 MDB 0.89（鼓独奏音频）；分 crash / ride 的 8 类 MDB 0.84、ENST 0.76；力度取自分离轨响度；
+  crash 余音"不应期"规则（与本项目 test3 第 58 小节问题同类）；开镲用"余音最小值 > 最大值 75%"
+- STAR Drums（TISMIR 2025）：5 类 MDB 0.79、18 类 0.67
+- ISMIR 2025 瓶颈分析：混音中**旋律乐器干扰是最大限制**；纯鼓中同时击打是主要限制；轻击的踩镲 / ride 各约 −5%；
+  ISMIR 2024：ADTOF 的弱项是镲片，且镲片也是人工标注分歧最大的部分
+- 全部学术模型只输出"击点 + 类别（+ 力度）"，不含速度表、拍号、小节线、三连 / 摇摆记谱
+
+**商用**：Paradiddle（自述 MDB F1 约 0.86，7 类，分离后转写）、Drumscrib（自述 >95%，beta，含鬼音 / 装饰音）、
+DrumConvert（自述 92%）、Klangio Drum2Notes、Play Drums Online、Songscription 等。第三方实测（Francis' Drumming Blog，
+Aja / Rosanna / Harridan）：初中级曲目可用，进阶曲目明显出错；Drumscrib 把 5/4 判为 4/4；开闭镲、鬼音、嗵鼓区分、
+镲片种类、三连 / 摇摆均处理不足。只有 4 款在转写前分离鼓轨。
+
+**本项目对照**：MDB 全混音转写 F 0.83（累加口径）、最终 0.80；与 ADTOF / Paradiddle 自述（0.86~0.89）同一量级，
+但口径不同（鼓独奏 vs 全混音、累加 vs 逐曲平均），差距无法精确换算。本项目的增量主要在记谱层（速度表、拍号、摇摆 / 连音、
+演奏可行性规则、开闭镲 / ride-crash / 嗵鼓音高 / 鬼音）。
+
 ## 未解决问题（待评估排期）
 - 踩镲细分待整理（用户 2026-10-06）：段落外零星、明显的开镲未捕捉到（现规则只认"余音长且起音 ≥ 本曲中位 2 倍"的重音开镲）；脚踩未做
 - 军鼓边击（rim shot / cross stick）未区分（DrumSep 无专门轨道，ADTOF 只给军鼓大类）；鬼音已做
