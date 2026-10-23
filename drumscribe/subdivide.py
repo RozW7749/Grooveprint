@@ -19,7 +19,7 @@ from sklearn.model_selection import KFold
 from sklearn.preprocessing import StandardScaler
 
 from .drumsep import STEMS
-from .grid import SLOTS_PER_16TH, Grid
+from .grid import SLOTS_PER_16TH, SLOTS_PER_QUARTER, Grid
 from .score import Note
 
 log = logging.getLogger(__name__)
@@ -66,6 +66,7 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False,
     notes = _hh_boundary(notes, grid, mono)
     sections = _hh_open(notes, grid, mono)
     notes = _open_section_cymbals(notes, grid, mono, sections)
+    notes = _drop_hh_closing(notes, grid, mono, sections)
     if hits is not None:
         notes = _ride_offbeat_fill(notes, grid, hits)
     cy = [n for n in notes if n.cls == "CY"]
@@ -82,7 +83,8 @@ def subdivide(notes: list[Note], grid: Grid, stems: dict, no_ride: bool = False,
     return notes
 
 
-DENSE_PER_BAR = 3        # 前后 1 小节内平均每小节 ≥3 个吊镲类音符 → 计时（多为 ride）
+DENSE_PER_QUARTER = 0.75 # 前后 1 小节内平均每个四分音符长度 ≥0.75 个吊镲类音符（4/4 即每小节 ≥3 个）→ 计时（多为 ride）
+# 初版固定"每小节 ≥3 个"：3/4 的 ride 每小节仅 3 拍，偶有漏检即被当成稀疏段，小节第一拍一律判 crash（test4 32 个）
 STRONG_CRASH = 1.0       # log(ride/crash) < -1（crash 轨能量是 ride 轨的 e 倍以上）视为"明显像 crash"
 ACCENT_CRASH = 1.6       # 计时段中 log(ride/crash) < -1.6 → crash 加花（不限小节第一拍）
 
@@ -90,7 +92,7 @@ ACCENT_CRASH = 1.6       # 计时段中 log(ride/crash) < -1.6 → crash 加花�
 def _ride_crash_context(cy, margin, spb):
     """按演奏习惯修正 ride / crash（用户反馈 test3re2：第 37~60 小节整段 ride 计时多被能量判为 crash，
     第 2、18 小节的 crash 被判为 ride）：
-    - 密集（计时）：前后 1 小节内平均每小节 ≥ DENSE_PER_BAR 个 → ride；
+    - 密集（计时）：前后 1 小节内平均每小节 ≥ DENSE_PER_QUARTER × 四分音符数 个 → ride；
       但小节第一拍上明显像 crash 的保留 crash（计时段开头的重音）
     - 稀疏：落在小节第一拍、或明显像 crash → crash；其余按能量
     - 计时段中的 crash 加花（test3 第 124 小节起 ride 节奏型里换 crash，用户指出）：新增能量非常像 crash
@@ -100,7 +102,7 @@ def _ride_crash_context(cy, margin, spb):
     slots = np.array([n.slot for n in cy])
     for n in cy:
         near = np.sum(np.abs(slots - n.slot) <= spb)              # 含自身，跨约 3 小节
-        dense = near / 3 >= DENSE_PER_BAR
+        dense = near / 3 >= DENSE_PER_QUARTER * spb / SLOTS_PER_QUARTER
         downbeat = n.slot % spb == 0
         strong_crash = margin[id(n)] < -STRONG_CRASH
         if dense:
@@ -184,6 +186,12 @@ OPEN_DECAY = 0.8         # 开镲段落：余音比门槛
 OPEN_MIN_REL = 0.5       # 参与段落统计的踩镲：起音 ≥ 本曲踩镲中位数的一半（太弱的多为其他镲片串入踩镲轨）
 ACCENT_DECAY = 0.9       # 段落外的单个开镲（重音开镲）：余音比门槛
 ACCENT_REL = 2.0         # 且起音 ≥ 本曲中位数的 2 倍
+# 零星开镲（用户 2026-10-06 指出段落外明显的开镲未捕捉到）：击打后 60~150ms 的晚段余音（下一击须在 110ms 之后），
+# 闭镲此时已基本消失（MDB 中位 0.15、开镲 0.78）；test 的踩镲较"湿"（闭镲中位 0.35），故用本曲相对门槛。
+# MDB 补对 19、误标 8；test 补对 1、误标 0；合成误标 1
+LATE_REL = 3.0           # 晚段余音 ≥ 本曲踩镲晚段余音中位数 × 3
+LATE_MIN = 0.6           # 且不低于 0.6
+LATE_ATT = 1.3           # 且起音 ≥ 本曲中位数 × 1.3
 
 
 def _rms(x, a, b):
@@ -211,10 +219,13 @@ def _hh_open(notes, grid, mono):
         att = _rms(mono["hh"], t - 0.005, t + 0.03) + 1e-9
         end = min(t + 0.18, t_next - 0.01)
         dec = _rms(mono["hh"], t + 0.03, end) / att if end - (t + 0.03) >= 0.03 else None
-        rows.append((n, dec, att))
-    med = float(np.median([a for _, _, a in rows]))
+        late = _rms(mono["hh"], t + 0.06, min(t + 0.15, t_next - 0.01)) / att if t_next - t >= 0.11 else None
+        rows.append((n, dec, att, late))
+    med = float(np.median([a for _, _, a, _ in rows]))
+    lates = [x for *_, x in rows if x is not None]
+    late_thr = max(LATE_MIN, LATE_REL * float(np.median(lates))) if lates else None
     stat = {}                                       # 小节 → (余音长的可靠音符数, 可靠音符数)
-    for n, dec, att in rows:
+    for n, dec, att, _ in rows:
         if dec is not None and att >= OPEN_MIN_REL * med:
             o, k = stat.get(n.slot // spb, (0, 0))
             stat[n.slot // spb] = (o + (dec >= OPEN_DECAY), k + 1)
@@ -225,7 +236,7 @@ def _hh_open(notes, grid, mono):
             if o + o2 >= 3 and 3 * (o + o2) >= 2 * (k + k2):
                 sections.add(b)
     n_sec = n_acc = 0
-    for n, dec, att in rows:
+    for n, dec, att, late in rows:
         if n.sub == "HH_open":
             continue
         if n.slot // spb in sections:
@@ -234,8 +245,40 @@ def _hh_open(notes, grid, mono):
         elif dec is not None and dec >= ACCENT_DECAY and att >= ACCENT_REL * med:
             n.sub = "HH_open"
             n_acc += 1
+        elif late is not None and late >= late_thr and att >= LATE_ATT * med:
+            n.sub = "HH_open"
+            n_acc += 1
     log.info(f"  细分 踩镲开/闭：开镲段落 {len(sections)} 小节（{n_sec} 个），重音开镲 {n_acc} 个")
     return sections
+
+
+def _drop_hh_closing(notes, grid, mono, sections):
+    """开镲段落中删除"合镲声"：前一镲片击打至少隔约一个 8 分音符且余音长（开镲），本音符起音不高于击前余音
+    （没有新的击打），之后余音迅速消失——这是脚把开镲合上的声音，被转写模型当成了击打，又被段落规则记成开镲。
+    test2 第 20~26、81~87 小节迪斯科型（反拍开镲），正拍多出约 24 个开镲（用户指出）。
+    全局使用时 MDB 误删 38 个闭镲（开镲后手打闭镲的打法，声音相近），故只在开镲段落内使用。"""
+    spb = grid.slots_per_bar
+    hh = mono["hh"]
+    eighth = grid.slot_time(grid.slots_per_beat) - grid.slot_time(0)
+    eighth = eighth / 2 if grid.slots_per_beat == 4 * SLOTS_PER_16TH else eighth
+    cym = sorted({n.slot for n in notes if n.cls in ("HH", "CY")})
+    drop = set()
+    for n in notes:
+        if n.cls != "HH" or n.slot // spb not in sections:
+            continue
+        i = cym.index(n.slot)
+        if i == 0:
+            continue
+        t, p = grid.slot_time(n.slot), grid.slot_time(cym[i - 1])
+        if t - p < 0.8 * eighth:
+            continue
+        att, pre, dec = _rms(hh, t - 0.005, t + 0.03), _rms(hh, t - 0.06, t - 0.015), _rms(hh, t + 0.03, t + 0.12)
+        p_att, p_dec = _rms(hh, p - 0.005, p + 0.03), _rms(hh, p + 0.03, min(p + 0.12, t - 0.01))
+        if att < 1.3 * pre and p_dec >= 0.6 * p_att and dec < 0.5 * att:
+            drop.add(id(n))
+    if drop:
+        log.info(f"  细分 开镲段落合镲声：删除 {len(drop)} 个")
+    return [n for n in notes if id(n) not in drop]
 
 
 def _open_section_cymbals(notes, grid, mono, sections):
