@@ -15,6 +15,8 @@ from .audio import load_audio, save_wav
 from .grid import build_grid
 from .midi import write_drum_midi
 from .postprocess import postprocess
+from . import __version__
+from .mscz import export_mscz
 from .subdivide import load_or_separate, subdivide
 from .score import quantize
 from .separate import SEP_MODELS, prepare_stems
@@ -30,7 +32,9 @@ def main(argv=None):
     parser.add_argument("--sep-model", default="combo", choices=SEP_MODELS,
                         help="鼓分轨：combo（默认，BS-Roformer 转写 + htdemucs 细分，较慢）/ htdemucs（快）/ 其他单模型")
     parser.add_argument("--no-subdivide", action="store_true", help="跳过镲片/嗵鼓细分（不运行 DrumSep）")
+    parser.add_argument("--no-mscz", action="store_true", help="不导出 MuseScore 谱 drums.mscz（默认找到 MuseScore 即导出）")
     parser.add_argument("--cpu", action="store_true", help="强制使用 CPU")
+    parser.add_argument("--version", action="version", version=f"drumscribe {__version__}")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -87,10 +91,15 @@ def main(argv=None):
     log.info(f"  写 MIDI：{midi_path}（{bars} 小节，{len(notes)} 个音符）")
     # 分析结果：MIDI 0 点对应音频的 bar_start 秒，供评估把 MIDI 换算回音频时间
     (song_dir / "analysis.json").write_text(json.dumps({
-        "input": str(args.input), "bpm": round(grid.bpm, 3), "meter": meter, "steady": grid.steady,
+        "version": __version__, "input": str(args.input), "sep_model": args.sep_model,
+        "bpm": round(grid.bpm, 3), "meter": meter, "steady": grid.steady,
         "bar_start": round(grid.bar_start, 4), "bars": bars, "notes": len(notes),
         "postprocess": not args.no_post, "swing_bars": stats["swing_bars"],
         "tuplet_beats": stats["tuplet_beats"]}, ensure_ascii=False, indent=1), encoding="utf-8")
+    if not args.no_mscz:
+        mscz = export_mscz(midi_path, stats["swing_bars"], bars)
+        if mscz:
+            log.info(f"  写 MuseScore 谱：{mscz}")
     log.info(f"完成，用时 {time.time() - t0:.1f} 秒")
 
 

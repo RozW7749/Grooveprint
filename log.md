@@ -622,6 +622,24 @@ F1 = 5 类大类、±50ms、逐音累加；V4 = 底鼓 / 军鼓 / 踩镲 / ride 
   鼓件分离（可本地使用的新模型均为 4~5 轨、ride / crash 合一，不能替换）；节拍（Beat This! final1 权重服务器 503，且只是换随机种子）
 - vendor 新增 BS-Roformer 代码（MSST 84b1eac，MIT；去掉 beartype 依赖与 PyTorch 2.6 才有的 sdpa 参数）；新增 --sep-model 选项，默认仍为 htdemucs
 
+## 2026-10-23 v0.9 封装
+
+- 分轨默认改为组合方案（`--sep-model combo`）：用户精听 test3 发现 BS-Roformer 版零星军鼓更好、第 40 / 82 小节更差；
+  逐级比对：第 40 小节是 DrumSep 在 BS 鼓轨上把 ride 分到踩镲轨（细分环节），第 82 小节是 ADTOF 在 BS 鼓轨上把 ride 听成踩镲（转写环节）。
+  组合方案（BS 鼓轨转写、htdemucs 鼓轨供 DrumSep）修好第 40 小节、保留军鼓收益。实测：test V4 79.9%、test2 81.7%、test4 16.3%；
+  MDB 最终 F1 0.80、吊镲细分 93%（tests/results/20261023_1302_combo.json）
+- stems.json 记录鼓轨与 DrumSep 缓存的来源模型，`--reuse-stem` 只复用模型一致的文件；旧目录的 htdemucs 鼓轨自动挪作细分用
+- 移除 `--no-ride`（已由踩镲 / 吊镲边界判别取代）
+- .mscz 导出并入主程序（drumscribe/mscz.py，默认导出，`--no-mscz` 跳过）；新增 `--version`（0.9.0）
+- **修正 bug**：鬼音加括号时替换串里的 `` 在脚本改写文件时变成了控制字符 ，导致鬼音音符的音高与力度被删
+  （test2re14 起、test3re14 起、test4re2 起的 .mscz 受影响，MIDI 不受影响）。改为函数拼接；最新一版（testre5、test2re17、
+  test3re16、test4re4）已重新导出 .mscz；旧谱不覆盖
+- **事故**：测试复用逻辑时误把程序跑到了 output/test（原始 test 目录）。参考谱 output/test/m2/ 完好、原 drums.wav 已改回原名；
+  根目录原有的早期 drums.mid / analysis.json / hits_raw.json 被覆盖、无法恢复（已有 regress/test、testre1~5 替代）
+- 文档：docs/pipeline.png（阶段与模型）、docs/dataflow.png（数据流）由 docs/make_diagrams.py 生成（手写 SVG，Edge 无界面渲染）；
+  docs/postprocess.md 列出网格、量化、6 条后处理、9 步细分、输出的全部步骤与参数；docs/frontend.md 前端交互方案草案
+- README 重写；PRD 升为 v0.9
+
 ## 未解决问题（待评估排期）
 - 段落外零星开镲：已加晚段余音规则（2026-10-23），test2 仍有 23 个开镲记为闭镲；脚踩未做
 - 军鼓边击（rim shot / cross stick）未区分（DrumSep 无专门轨道，ADTOF 只给军鼓大类）；鬼音已做
