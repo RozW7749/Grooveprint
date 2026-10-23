@@ -1,6 +1,7 @@
-# drumscribe v0.9
+# Grooveprint v0.9
 
-从歌曲音频中分离鼓轨，并转写为可在 MuseScore 中阅读的鼓谱（MIDI + .mscz）。
+把歌曲里的鼓律动“印”成鼓谱：从歌曲音频中分离鼓轨，并转写为可在 MuseScore 中阅读的鼓谱（MIDI + .mscz）。
+内部代码包名为 `drumscribe`（项目早期名称），`python -m grooveprint` 与 `python -m drumscribe` 等价。
 需求见 [prd.md](prd.md)，开发过程与经验见 [log.md](log.md)。
 
 ![处理阶段与模型](docs/pipeline.png)
@@ -9,7 +10,7 @@
 
 ### 桌面界面
 
-双击 `dist\drumscribe.exe`（首次需先打包：`python guiuild.py`）：把歌曲拖进窗口 → 选择模式（精确 / 快速）→ 开始。
+双击 `dist\Grooveprint.exe`（首次需先打包：`python gui\build.py`）：把歌曲拖进窗口 → 选择模式（精确 / 快速）→ 开始。
 窗口显示各阶段进度，完成后可一键在 MuseScore 中打开、打开文件夹、播放鼓轨；同名歌曲自动编号为 `歌名re2`……，不覆盖旧结果。
 也可以直接把音频文件拖到 exe 图标上启动。exe 只含界面，处理时调用本机 conda 环境，所以改了处理流程不必重新打包。
 
@@ -18,7 +19,7 @@
 在项目目录下运行：
 
 ```
-C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
+C:\Users\Think\anaconda3\envs\myenv\python.exe -m grooveprint 歌曲.mp3
 ```
 
 一首 4~5 分钟的歌约 3 分钟（首次运行；`--sep-model htdemucs` 快速模式约 30 秒）。输出在 `output\歌曲名\`：
@@ -77,7 +78,8 @@ C:\Users\Think\anaconda3\envs\myenv\python.exe -m drumscribe 歌曲.mp3
 
 | 路径 | 职责 |
 |---|---|
-| `drumscribe/__main__.py` | 命令行入口，串起整个流程 |
+| `grooveprint/` | 对外入口（`python -m grooveprint`），调用 drumscribe |
+| `drumscribe/__main__.py` | 命令行主程序，串起整个流程 |
 | `drumscribe/audio.py` | 音频读写（统一用 ffmpeg 解码） |
 | `drumscribe/separate.py` | 鼓分轨（BS-Roformer / Demucs）与鼓轨缓存管理 |
 | `drumscribe/transcribe.py` | 鼓转写（ADTOF） |

@@ -1,8 +1,9 @@
-"""drumscribe 桌面界面（PRD F5 / M9，PySide6）。
+"""Grooveprint 桌面界面（PRD F5 / M9，PySide6）。
 
-本机启动器：界面本身不含处理代码，处理时在后台进程中运行本机环境的 `python -m drumscribe`，
-结果与命令行完全一致。打包：python gui/build.py → dist/drumscribe.exe。
-设置保存在 %APPDATA%/drumscribe/settings.json（Python 环境、项目目录、输出目录、模式）。
+本机启动器：界面本身不含处理代码，处理时在后台进程中运行本机环境的 `python -m grooveprint`，
+结果与命令行完全一致。打包：python gui/build.py → dist/Grooveprint.exe。
+设置保存在 %APPDATA%/Grooveprint/settings.json（Python 环境、项目目录、输出目录、模式）；
+旧版（drumscribe）的设置首次启动时自动迁移。
 """
 import json
 import os
@@ -18,10 +19,11 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, 
                                QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
                                QProgressBar, QPushButton, QRadioButton, QVBoxLayout, QWidget)
 
-APP = "drumscribe"
+APP = "Grooveprint"
 VERSION = "0.9"
 AUDIO_EXT = {".mp3", ".wav", ".flac", ".m4a", ".ogg"}
 SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / APP / "settings.json"
+OLD_SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "drumscribe" / "settings.json"
 DEFAULT_PYTHON = r"C:\Users\Think\anaconda3\envs\myenv\python.exe"
 MUSESCORE = [r"C:\Program Files\MuseScore 4\bin\MuseScore4.exe"]
 
@@ -38,16 +40,17 @@ SECONDS_PER_AUDIO_SECOND = {"combo": 0.68, "htdemucs": 0.17}
 # ---------------- 设置 ----------------
 def find_project(start: Path) -> Path | None:
     for p in [start, *start.parents]:
-        if (p / "drumscribe" / "__main__.py").exists():
+        if (p / "grooveprint" / "__main__.py").exists():
             return p
     return None
 
 
 def load_settings() -> dict:
     s = {}
-    if SETTINGS.exists():
+    src = SETTINGS if SETTINGS.exists() else OLD_SETTINGS
+    if src.exists():
         try:
-            s = json.loads(SETTINGS.read_text(encoding="utf-8"))
+            s = json.loads(src.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             s = {}
     here = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
@@ -56,7 +59,7 @@ def load_settings() -> dict:
         s["project"] = str(proj) if proj else ""
     if not s.get("python") or not Path(s["python"]).exists():
         s["python"] = sys.executable if not getattr(sys, "frozen", False) else DEFAULT_PYTHON
-    s.setdefault("output", str(Path(s["project"]) / "output") if s["project"] else str(Path.home() / "drumscribe"))
+    s.setdefault("output", str(Path(s["project"]) / "output") if s["project"] else str(Path.home() / "Grooveprint"))
     s.setdefault("mode", "combo")
     return s
 
@@ -165,7 +168,7 @@ class Main(QMainWindow):
         self.stage_t0 = self.t0 = 0.0
         self.duration = 240.0
         self.log_lines: list[str] = []
-        self.setWindowTitle(f"drumscribe {VERSION}")
+        self.setWindowTitle(f"{APP} {VERSION} — 把歌曲里的鼓律动印成鼓谱")
         icon = Path(__file__).with_name("icon.ico")
         if getattr(sys, "frozen", False):
             icon = Path(sys._MEIPASS) / "icon.ico"
@@ -291,14 +294,14 @@ class Main(QMainWindow):
     def check_environment(self):
         s = self.settings
         if not s["project"]:
-            QMessageBox.information(self, APP, "请选择 drumscribe 项目文件夹（其中包含 drumscribe 子文件夹）。")
-            d = QFileDialog.getExistingDirectory(self, "选择 drumscribe 项目文件夹")
+            QMessageBox.information(self, APP, "请选择 Grooveprint 项目文件夹（其中包含 drumscribe 与 grooveprint 子文件夹）。")
+            d = QFileDialog.getExistingDirectory(self, "选择 Grooveprint 项目文件夹")
             if d and find_project(Path(d)):
                 s["project"] = str(find_project(Path(d)))
                 s["output"] = str(Path(s["project"]) / "output")
                 self.out_edit.setText(s["output"])
         if not Path(s["python"]).exists():
-            QMessageBox.information(self, APP, "请选择运行 drumscribe 的 Python（conda 环境中的 python.exe）。")
+            QMessageBox.information(self, APP, "请选择运行 Grooveprint 的 Python（conda 环境中的 python.exe）。")
             f, _ = QFileDialog.getOpenFileName(self, "选择 python.exe", "", "python.exe (python.exe)")
             if f:
                 s["python"] = f
@@ -374,7 +377,7 @@ class Main(QMainWindow):
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
         self.proc.readyReadStandardOutput.connect(self.on_output)
         self.proc.finished.connect(self.on_finished)
-        args = ["-W", "ignore", "-m", "drumscribe", str(audio), "-o", str(out), "--name", name,
+        args = ["-W", "ignore", "-m", "grooveprint", str(audio), "-o", str(out), "--name", name,
                 "--sep-model", self.mode()]
         self.proc.start(str(pyw if pyw.exists() else py), args)
         self.btn_start.setEnabled(False)

@@ -71,7 +71,7 @@ def legend(s, x, y):
 
 def pipeline():
     s = Svg(1180, 1190)
-    s.label(590, 38, "drumscribe v0.9：处理阶段与模型", 22, "middle", "#0f172a", True)
+    s.label(590, 38, "Grooveprint v0.9：处理阶段与模型", 22, "middle", "#0f172a", True)
     legend(s, 255, 58)
     X0, W = 40, 1100
     # 输入
@@ -150,7 +150,7 @@ def pipeline():
 
 def dataflow():
     s = Svg(1180, 980)
-    s.label(590, 38, "drumscribe v0.9：完整数据流（output/歌名/ 下的文件与内存中的数据）", 21, "middle", "#0f172a", True)
+    s.label(590, 38, "Grooveprint v0.9：完整数据流（output/歌名/ 下的文件与内存中的数据）", 21, "middle", "#0f172a", True)
     legend(s, 255, 58)
     F, R, M = "file", "rule", "model"
     s.box(490, 92, 200, 50, F, "歌曲.mp3 / .wav")

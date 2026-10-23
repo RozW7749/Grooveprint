@@ -15,7 +15,7 @@ from .audio import load_audio, save_wav
 from .grid import build_grid
 from .midi import write_drum_midi
 from .postprocess import postprocess
-from . import __version__
+from . import NAME, __version__
 from .mscz import export_mscz
 from .subdivide import load_or_separate, subdivide
 from .score import quantize
@@ -24,7 +24,7 @@ from .transcribe import SAMPLERATE, build_input, load_transcriber, transcribe
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="drumscribe", description="从歌曲中分离鼓轨并转写为鼓 MIDI")
+    parser = argparse.ArgumentParser(prog="grooveprint", description="Grooveprint：从歌曲中分离鼓轨并转写为鼓谱")
     parser.add_argument("input", type=Path, help="输入音频（MP3 或 WAV）")
     parser.add_argument("-o", "--out", type=Path, default=Path("output"), help="输出目录（默认 ./output）")
     parser.add_argument("--name", default=None, help="输出子目录名（默认取音频文件名）")
@@ -35,7 +35,7 @@ def main(argv=None):
     parser.add_argument("--no-subdivide", action="store_true", help="跳过镲片/嗵鼓细分（不运行 DrumSep）")
     parser.add_argument("--no-mscz", action="store_true", help="不导出 MuseScore 谱 drums.mscz（默认找到 MuseScore 即导出）")
     parser.add_argument("--cpu", action="store_true", help="强制使用 CPU")
-    parser.add_argument("--version", action="version", version=f"drumscribe {__version__}")
+    parser.add_argument("--version", action="version", version=f"Grooveprint {__version__}")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -46,7 +46,8 @@ def main(argv=None):
     device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
     song_dir = args.out / (args.name or args.input.stem)
     drums_path = song_dir / "drums.wav"
-    log.info(f"输入：{args.input}\n设备：{device}\n输出目录：{song_dir}")
+    log.info(f"{NAME} {__version__}
+输入：{args.input}\n设备：{device}\n输出目录：{song_dir}")
     t0 = time.time()
 
     # 1. 分轨

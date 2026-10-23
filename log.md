@@ -631,7 +631,7 @@ F1 = 5 类大类、±50ms、逐音累加；V4 = 底鼓 / 军鼓 / 踩镲 / ride 
 - stems.json 记录鼓轨与 DrumSep 缓存的来源模型，`--reuse-stem` 只复用模型一致的文件；旧目录的 htdemucs 鼓轨自动挪作细分用
 - 移除 `--no-ride`（已由踩镲 / 吊镲边界判别取代）
 - .mscz 导出并入主程序（drumscribe/mscz.py，默认导出，`--no-mscz` 跳过）；新增 `--version`（0.9.0）
-- **修正 bug**：鬼音加括号时替换串里的 `` 在脚本改写文件时变成了控制字符 ，导致鬼音音符的音高与力度被删
+- **修正 bug**：鬼音加括号时替换串里的 `\1` 在脚本改写文件时变成了控制字符 \x01，导致鬼音音符的音高与力度被删
   （test2re14 起、test3re14 起、test4re2 起的 .mscz 受影响，MIDI 不受影响）。改为函数拼接；最新一版（testre5、test2re17、
   test3re16、test4re4）已重新导出 .mscz；旧谱不覆盖
 - **事故**：测试复用逻辑时误把程序跑到了 output/test（原始 test 目录）。参考谱 output/test/m2/ 完好、原 drums.wav 已改回原名；
@@ -651,6 +651,15 @@ F1 = 5 类大类、±50ms、逐音累加；V4 = 底鼓 / 军鼓 / 踩镲 / ride 
 - 打包 gui/build.py（PyInstaller 单文件、无窗口、排除用不到的 Qt 模块）→ dist/drumscribe.exe 46 MB
 - 测试：无窗口模式下完整跑通一首合成曲目（快速模式 42 秒，7 个阶段、结果、历史、.mscz 均正常）；exe 冒烟测试自动识别环境正常
 - 修正：MuseScore 是 Qt 程序，继承 QT_QPA_PLATFORM=offscreen 时导出 .mscz 会失败，调用时去掉该变量
+
+## 2026-10-23 定名 Grooveprint
+
+用户选定产品名 **Grooveprint**（候选：GrooveDig / 扒鼓、Grooveprint / 律印、GrooveLens / 律镜等；“扒鼓”与“八股”谐音，意味不佳）。
+网络检索未见同名音乐软件；避开已有的 Groove Scribe、Groove Agent。
+- 对外：exe 为 dist/Grooveprint.exe，窗口标题、`--version`、README、PRD、流程图改为 Grooveprint；新增 `python -m grooveprint` 入口
+- 内部包名保留 drumscribe（测试、评估、spikes 均引用），`python -m drumscribe` 仍可用
+- 界面设置目录改为 %APPDATA%/Grooveprint，首次启动自动读取旧设置
+- 修正：README 中 `gui\build.py` 的 `\b` 曾被脚本写成退格符
 
 ## 未解决问题（待评估排期）
 - 段落外零星开镲：已加晚段余音规则（2026-10-23），test2 仍有 23 个开镲记为闭镲；脚踩未做
