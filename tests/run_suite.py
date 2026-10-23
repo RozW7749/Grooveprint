@@ -29,6 +29,7 @@ from drumscribe.evaluate import (CLASSES, GM_TO_CLASS, SUB_FAMILIES, beat_slots,
                                  gm_events_to_subs, load_slots, match_onsets, sub_confusion)
 
 OUT = ROOT / "output" / "suite"
+EXTRA = []                 # 传给 drumscribe 的额外参数（--extra，用于模型对比）
 MDB = ROOT / "data" / "mdb"
 MDB_CLASS = {"KD": "BD", "SD": "SD", "HH": "HH", "TT": "TT", "CY": "CY"}   # OT（其他）不计
 # MDB 细类 → 细分类别（中国镲、溅镲并入 crash；铃鼓 TMB 等不计）
@@ -40,7 +41,7 @@ MDB_SUB = {"KD": "BD", "SD": "SD", "SDB": "SD", "SDD": "SD", "SDF": "SD", "SDG":
 
 # ---------------- 公共 ----------------
 def run_pipeline(audio, out_dir, no_post):
-    cmd = [sys.executable, "-m", "drumscribe", str(audio), "-o", str(out_dir), "--reuse-stem"]
+    cmd = [sys.executable, "-m", "drumscribe", str(audio), "-o", str(out_dir), "--reuse-stem"] + EXTRA
     if no_post:
         cmd.append("--no-post")
     subprocess.run(cmd, cwd=ROOT, capture_output=True, check=True)
@@ -278,7 +279,13 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--no-post", action="store_true")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--out", type=Path, default=None, help="输出根目录（默认 output/suite）")
+    ap.add_argument("--extra", default="", help="传给 drumscribe 的额外参数，如 \"--sep-model htdemucs_ft\"")
     args = ap.parse_args()
+    global OUT, EXTRA
+    if args.out:
+        OUT = args.out
+    EXTRA = args.extra.split()
 
     results, failures = {}, []
     t0 = time.time()

@@ -17,7 +17,7 @@ from .midi import write_drum_midi
 from .postprocess import postprocess
 from .subdivide import load_or_separate, subdivide
 from .score import quantize
-from .separate import load_separator, separate_drums
+from .separate import SEP_MODELS, load_separator, separate_drums
 from .transcribe import SAMPLERATE, build_input, load_transcriber, transcribe
 
 
@@ -27,6 +27,7 @@ def main(argv=None):
     parser.add_argument("-o", "--out", type=Path, default=Path("output"), help="输出目录（默认 ./output）")
     parser.add_argument("--reuse-stem", action="store_true", help="输出目录里已有 drums.wav 时跳过分轨")
     parser.add_argument("--no-post", action="store_true", help="跳过后处理（用于对比）")
+    parser.add_argument("--sep-model", default="htdemucs", choices=SEP_MODELS, help="鼓分轨模型（默认 htdemucs）")
     parser.add_argument("--no-subdivide", action="store_true", help="跳过镲片/嗵鼓细分（不运行 DrumSep）")
     parser.add_argument("--no-ride", action="store_true",
                         help="本曲没有 ride：计时的吊镲类音符改记为开镲（半开踩镲计时常被误判为 ride）")
@@ -48,7 +49,7 @@ def main(argv=None):
     if args.reuse_stem and drums_path.exists():
         log.info(f"[1/4] 复用已有鼓轨：{drums_path}")
     else:
-        model = load_separator()
+        model = load_separator(args.sep_model)
         assert model.samplerate == SAMPLERATE
         mix_stereo = load_audio(args.input, model.samplerate, model.audio_channels)
         log.info(f"[1/4] 分轨（时长 {mix_stereo.shape[1] / model.samplerate:.1f} 秒）……")

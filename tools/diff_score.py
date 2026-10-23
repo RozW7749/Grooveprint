@@ -88,21 +88,15 @@ def xml_note_ticks(xml, tpb):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("est", type=Path)
-    ap.add_argument("ref", type=Path)
-    ap.add_argument("-o", type=Path)
-    args = ap.parse_args()
-    out_path = args.o or args.est.with_name("drums_diff.mscz")
-
-    est, tpb, est_ticks = notes_by_slot(args.est)
-    ref, _, _ = notes_by_slot(args.ref)
+def compare(est_path: Path, ref_path: Path) -> dict:
+    """逐音比对输出谱与参考谱。返回 V4（按拍完全一致）与各鼓件 [一致, 多, 漏]，以及标色用的红 / 蓝音符。"""
+    est, tpb, est_ticks = notes_by_slot(est_path)
+    ref, _, _ = notes_by_slot(ref_path)
     off = best_offset({s: set(v) for s, v in ref.items()}, {s: set(v) for s, v in est.items()})
     ref = {s - off: v for s, v in ref.items()}                     # 换到输出谱的格号
     # 摇摆小节：输出按约定记为平直 8 分，参考谱（演奏 MIDI 或三连记法）的摇摆反拍在拍内 2/3，取整后落在第 4 个 16 分格
     # → 并回第 3 格（8 分反拍）再比对
-    ana = args.est.with_name("analysis.json")
+    ana = est_path.with_name("analysis.json")
     swing = set()
     if ana.exists():
         import json
@@ -132,7 +126,7 @@ def main():
                 blue[(s * tpb // 4, gm_note(FAMILY_OF[sub], sub))] = True
 
     # V4：按拍完全一致（底鼓 / 军鼓 / 踩镲 / ride），只统计参考谱有音符的小节
-    mf = mido.MidiFile(str(args.est))
+    mf = mido.MidiFile(str(est_path))
     sig = next(m for m in mido.merge_tracks(mf.tracks) if m.type == "time_signature")
     spb = sig.numerator * 16 // sig.denominator
     beat = 6 if sig.denominator == 8 else 4                       # 6/8 按附点四分音符分拍
@@ -143,12 +137,29 @@ def main():
             total += 1
             ok += all({x for x in est.get(s, {}) if x in V4} == {x for x in ref.get(s, {}) if x in V4}
                       for s in range(b * spb + k * beat, b * spb + (k + 1) * beat))
-    print(f"对齐偏移 {off:+d} 格；参考谱 {len(bars)} 小节")
-    print(f"V4（底鼓 / 军鼓 / 踩镲 / ride，按拍完全一致）：{ok}/{total} = {ok / max(total, 1):.1%}")
+    return {"off": off, "bars": len(bars), "v4_ok": ok, "v4_total": total, "stats": dict(stats),
+            "red": red, "blue": blue, "tpb": tpb}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("est", type=Path)
+    ap.add_argument("ref", type=Path)
+    ap.add_argument("-o", type=Path)
+    ap.add_argument("--no-mscz", action="store_true", help="只打印统计，不生成标色 .mscz")
+    args = ap.parse_args()
+    out_path = args.o or args.est.with_name("drums_diff.mscz")
+
+    r = compare(args.est, args.ref)
+    red, blue, tpb, stats = r["red"], r["blue"], r["tpb"], r["stats"]
+    print(f"对齐偏移 {r['off']:+d} 格；参考谱 {r['bars']} 小节")
+    print(f"V4（底鼓 / 军鼓 / 踩镲 / ride，按拍完全一致）：{r['v4_ok']}/{r['v4_total']} = {r['v4_ok'] / max(r['v4_total'], 1):.1%}")
     for k in ("BD", "SD", "HH", "RIDE", "CRASH", "TT"):
-        a, m, l = stats[k]
+        a, m, l = stats.get(k, (0, 0, 0))
         f = 2 * a / max(2 * a + m + l, 1)
         print(f"  {k:<6} 一致 {a:>4}  多（红）{m:>4}  漏（蓝）{l:>4}  F {f:.3f}")
+    if args.no_mscz:
+        return
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)

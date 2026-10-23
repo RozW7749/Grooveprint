@@ -53,12 +53,15 @@ def load_drumsep(device: str):
 
 
 def separate(model_and_config, drums: np.ndarray, device: str) -> dict:
-    """drums：(2, 采样点数) 的 44.1kHz 鼓轨。返回 {音轨名: (2, 采样点数)}。
-
-    分块推理：块长取配置的 chunk_size（约 3 秒），相邻块重叠 (num_overlap-1)/num_overlap，
-    块首尾各 1/10 线性渐入渐出后叠加，再除以权重和，避免接缝。
-    """
+    """drums：(2, 采样点数) 的 44.1kHz 鼓轨。返回 {音轨名: (2, 采样点数)}。"""
     model, config = model_and_config
+    out = overlap_add(model, config, drums, device, len(STEMS))
+    return {name: out[i] for i, name in enumerate(STEMS)}
+
+
+def overlap_add(model, config, audio: np.ndarray, device: str, n_out: int) -> np.ndarray:
+    """MSST 系模型的分块推理：块长取配置的 chunk_size，相邻块重叠 (num_overlap-1)/num_overlap，
+    块首尾各 1/10 线性渐入渐出后叠加，再除以权重和，避免接缝。模型输出 (1, 音轨, 2, 块长)。"""
     chunk = int(config.audio.chunk_size)
     step = chunk // int(config.inference.num_overlap)
     fade = chunk // 10
@@ -66,11 +69,11 @@ def separate(model_and_config, drums: np.ndarray, device: str) -> dict:
     window[:fade] = torch.linspace(0, 1, fade)
     window[-fade:] = torch.linspace(1, 0, fade)
 
-    mix = torch.from_numpy(drums.astype(np.float32))
+    mix = torch.from_numpy(audio.astype(np.float32))
     n = mix.shape[1]
     border = chunk - step
     padded = torch.nn.functional.pad(mix, (border, border + chunk), mode="constant")
-    out = torch.zeros(len(STEMS), 2, padded.shape[1])
+    out = torch.zeros(n_out, 2, padded.shape[1])
     weight = torch.zeros(padded.shape[1])
     with torch.no_grad(), torch.autocast(device_type="cuda", enabled=device == "cuda"):
         for start in range(0, padded.shape[1] - chunk + 1, step):
@@ -79,5 +82,4 @@ def separate(model_and_config, drums: np.ndarray, device: str) -> dict:
             out[..., start:start + chunk] += pred * window
             weight[start:start + chunk] += window
     out = out / weight.clamp(min=1e-6)
-    out = out[..., border:border + n].numpy()
-    return {name: out[i] for i, name in enumerate(STEMS)}
+    return out[..., border:border + n].numpy()

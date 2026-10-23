@@ -26,3 +26,8 @@ beat-this @ git+https://github.com/CPJKU/beat_this.git@b95c8ab0c58c2d9fcfd40508a
 #   https://huggingface.co/Politrees/UVR_resources/resolve/main/models/MDX23C/config_drumsep_mdx23c.yaml
 pyyaml==6.0.3
 scikit-learn==1.9.1   # 歌内踩镲/吊镲边界（Ledoit-Wolf 协方差，运行时按曲拟合，不训练模型）
+# 可选：--sep-model bsroformer_sw（BS-Roformer SW 6 轨，jarredou，MIT）。权重需手动下载到 third_party/bsroformer/：
+#   https://huggingface.co/Blakus/bs_roformer_sw_6stem/resolve/main/BS-Rofo-SW-Fixed.ckpt
+#   （sha256 24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e）及同目录 BS-Rofo-SW-Fixed.yaml
+einops==0.8.2
+rotary-embedding-torch==0.9.1
