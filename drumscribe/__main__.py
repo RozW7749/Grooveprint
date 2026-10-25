@@ -46,8 +46,7 @@ def main(argv=None):
     device = "cuda" if torch.cuda.is_available() and not args.cpu else "cpu"
     song_dir = args.out / (args.name or args.input.stem)
     drums_path = song_dir / "drums.wav"
-    log.info(f"{NAME} {__version__}
-输入：{args.input}\n设备：{device}\n输出目录：{song_dir}")
+    log.info(f"{NAME} {__version__}\n输入：{args.input}\n设备：{device}\n输出目录：{song_dir}")
     t0 = time.time()
 
     # 1. 分轨
