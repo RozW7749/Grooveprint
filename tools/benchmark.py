@@ -30,7 +30,7 @@ from run_suite import CLASSES, by_family, est_midi_events, f_from_counts, midi_e
 
 PY = sys.executable
 SONGS = {   # 歌名 → (音频, 参考谱, 参考谱时间偏移：数字 = 固定秒数，"bar" = 用输出的 bar_start，None = 无参考)
-    "test": ("test.mp3", "output/test/m2/reference.mid", -0.505),
+    "test": ("test.mp3", "tests/references/test_reference.mid", -0.505),
     "test2": ("test2.mp3", "tests/references/test2_reference.mid", "bar"),
     "test3": ("test3.mp3", None, None),
     "test4": ("test4.wav", "tests/references/test4_reference.mid", 0.0),
