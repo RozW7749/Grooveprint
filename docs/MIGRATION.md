@@ -19,7 +19,7 @@
 ## 2. 新设备上重建环境
 
 1. 安装 Git、Anaconda（或 Miniconda）、MuseScore 4、NVIDIA 显卡驱动（≥ 525，支持 CUDA 12.1）
-2. 取回代码：`git clone <仓库地址>`（或拷贝备份的项目文件夹）
+2. 取回代码：`git clone https://github.com/RozW7749/Grooveprint.git`（私有仓库，需登录 GitHub；或拷贝备份的项目文件夹）
 3. 建环境（Python 3.11）：
    ```
    conda create -n myenv python=3.11
