@@ -24,7 +24,9 @@ VERSION = "0.9"
 AUDIO_EXT = {".mp3", ".wav", ".flac", ".m4a", ".ogg"}
 SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / APP / "settings.json"
 OLD_SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "drumscribe" / "settings.json"
-DEFAULT_PYTHON = r"C:\Users\Think\anaconda3\envs\myenv\python.exe"
+DEFAULT_PYTHON = next((str(p) for r in ("anaconda3", "miniconda3")
+                       if (p := Path.home() / r / "envs" / "myenv" / "python.exe").exists()),
+                      r"C:\Users\Think\anaconda3\envs\myenv\python.exe")
 MUSESCORE = [r"C:\Program Files\MuseScore 4\bin\MuseScore4.exe"]
 
 # 阶段：(名称, 触发的日志行特征)
