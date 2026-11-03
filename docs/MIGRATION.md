@@ -28,6 +28,7 @@
    pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
    pip install -r env/pip-freeze.txt
    ```
+   中文 Windows 上 `conda install ffmpeg` 可能因 gdk-pixbuf 安装后脚本编码错误回滚（2026-11-03 遇到）：改用 `winget install Gyan.FFmpeg`，并把 `ffmpeg.exe` 复制到环境的 `Library\bin\`（程序会在那里找）。
    `env/conda-env.yml`、`env/pip-freeze.txt` 是 2026-10-29 本机环境的精确版本，`requirements.txt` 是带说明的精简版
 4. 放回模型权重到 `third_party/`（备份拷回，或按 requirements.txt 中的链接下载并核对 sha256）
 5. 放回测试音频到项目根目录
