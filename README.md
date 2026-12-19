@@ -61,7 +61,7 @@ exe 只包含界面，处理时调用本机的 Python 环境，所以修改处�
 ### 命令行
 
 ```
-python -m grooveprint 歌曲.mp3
+python -m launcher 歌曲.mp3
 ```
 
 输出在 `output\歌曲名\`：
@@ -87,7 +87,7 @@ python -m grooveprint 歌曲.mp3
 | `--cpu` | 强制使用 CPU |
 | `--version` | 显示版本 |
 
-`python -m grooveprint` 与 `python -m drumscribe` 等价（`drumscribe` 是内部代码包名）。
+`python -m launcher` 与 `python -m drumscribe` 等价（`drumscribe` 是内部代码包名；入口包 `launcher` 原名 `grooveprint`）。
 
 ## 工作原理
 
@@ -156,7 +156,7 @@ python -m grooveprint 歌曲.mp3
 
 | 路径 | 内容 |
 |---|---|
-| `grooveprint/` | 对外入口（`python -m grooveprint`） |
+| `launcher/` | 对外入口（`python -m launcher`；原名 `grooveprint/`，2026-12 改名以避免与项目文件夹 `Grooveprint` 在 Windows 上同名冲突） |
 | `drumscribe/` | 核心流程：分轨、转写、节拍网格、量化、后处理、细分、写 MIDI / `.mscz` |
 | `drumscribe/vendor/` | 第三方模型结构代码（MDX23C、BS-Roformer，MIT） |
 | `gui/` | 桌面界面（PySide6）与打包脚本 |

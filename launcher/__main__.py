@@ -1,4 +1,4 @@
-"""python -m grooveprint：与 python -m drumscribe 相同。"""
+"""python -m launcher：与 python -m drumscribe 相同。"""
 import sys
 
 from drumscribe.__main__ import main

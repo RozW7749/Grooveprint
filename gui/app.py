@@ -1,6 +1,6 @@
 """Grooveprint 桌面界面（PRD F5 / M9，PySide6）。
 
-本机启动器：界面本身不含处理代码，处理时在后台进程中运行本机环境的 `python -m grooveprint`，
+本机启动器：界面本身不含处理代码，处理时在后台进程中运行本机环境的 `python -m launcher`，
 结果与命令行完全一致。打包：python gui/build.py → dist/Grooveprint.exe。
 设置保存在 %APPDATA%/Grooveprint/settings.json（Python 环境、项目目录、输出目录、模式）；
 旧版（drumscribe）的设置首次启动时自动迁移。
@@ -42,7 +42,7 @@ SECONDS_PER_AUDIO_SECOND = {"combo": 0.68, "htdemucs": 0.17}
 # ---------------- 设置 ----------------
 def find_project(start: Path) -> Path | None:
     for p in [start, *start.parents]:
-        if (p / "grooveprint" / "__main__.py").exists():
+        if (p / "launcher" / "__main__.py").exists():
             return p
     return None
 
@@ -296,7 +296,7 @@ class Main(QMainWindow):
     def check_environment(self):
         s = self.settings
         if not s["project"]:
-            QMessageBox.information(self, APP, "请选择 Grooveprint 项目文件夹（其中包含 drumscribe 与 grooveprint 子文件夹）。")
+            QMessageBox.information(self, APP, "请选择 Grooveprint 项目文件夹（其中包含 drumscribe 与 launcher 子文件夹）。")
             d = QFileDialog.getExistingDirectory(self, "选择 Grooveprint 项目文件夹")
             if d and find_project(Path(d)):
                 s["project"] = str(find_project(Path(d)))
@@ -379,7 +379,7 @@ class Main(QMainWindow):
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
         self.proc.readyReadStandardOutput.connect(self.on_output)
         self.proc.finished.connect(self.on_finished)
-        args = ["-W", "ignore", "-m", "grooveprint", str(audio), "-o", str(out), "--name", name,
+        args = ["-W", "ignore", "-m", "launcher", str(audio), "-o", str(out), "--name", name,
                 "--sep-model", self.mode()]
         self.proc.start(str(pyw if pyw.exists() else py), args)
         self.btn_start.setEnabled(False)

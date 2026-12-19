@@ -6,7 +6,7 @@
 
 | 省略 / 改写的内容 | 原因 |
 |---|---|
-| 命令示例中的本机 Python 绝对路径 `C:\Users\Think\anaconda3\envs\myenv\python.exe` | 属于旧设备路径；改为通用的 `python -m grooveprint` |
+| 命令示例中的本机 Python 绝对路径 `C:\Users\Think\anaconda3\envs\myenv\python.exe` | 属于旧设备路径；改为通用的 `python -m launcher` |
 | “一首 4~5 分钟的歌约 3 分钟（首次运行；快速模式约 30 秒）” | 耗时随显卡而异（旧设备 RTX 2050，新设备 RTX 4070 SUPER 约 75 秒）；改为范围并注明取决于显卡 |
 | 版本号标题“Grooveprint v0.9” | 版本改在“当前效果”中说明 |
 | 输出文件表里 `drums_htdemucs.wav`、`drumsep.npy`、`hits_raw.json`、`stems.json` 的逐项列出 | 合并为“中间结果与缓存”一行 |

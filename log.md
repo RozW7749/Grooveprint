@@ -673,3 +673,8 @@ F1 = 5 类大类、±50ms、逐音累加；V4 = 底鼓 / 军鼓 / 踩镲 / ride 
 - 前一记 crash 余音中的 crash 加花（test3 125.5）、85~86 小节第 4 拍 ride：与其他歌中的 ride 信号相同，暂无可靠依据
 - 四分三连、6/8 内的连音与 32 分音符（M8 已做摇摆、8 分三连、6 连音）
 - 干扰乐器引起的军鼓误判（A11）
+
+## 2026-12 仓库范围与入口包改名
+- 项目文件夹整体从 `Claude Coding/` 下移到 `Claude Coding/Grooveprint/`，git 仓库根随之改为项目自己的文件夹（历史不变），外层其他项目不再混入本仓库。
+- 对外入口包 `grooveprint/` 改名为 `launcher/`（Windows 文件系统不区分大小写，与项目文件夹名冲突），命令改为 `python -m launcher`，`python -m drumscribe` 不变。
+- 同步修改：README、docs/MIGRATION.md、docs/omitted-content.md、gui/app.py（项目目录探测、子进程调用）。log.md 中此前的记录保持原样。

@@ -38,7 +38,7 @@
 ## 3. 迁移后验证（与旧设备结果对照）
 
 ```
-python -m grooveprint data/synth/A01_8beat_120/A01_8beat_120.mp3 -o 临时目录 --sep-model htdemucs
+python -m launcher data/synth/A01_8beat_120/A01_8beat_120.mp3 -o 临时目录 --sep-model htdemucs
 python tools/benchmark.py newdevice --drumsep-from current   # 需已拷回 output 中的最新版本；否则去掉该参数从头跑
 python tools/benchmark.py --table
 ```
