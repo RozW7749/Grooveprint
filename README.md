@@ -178,4 +178,6 @@ python -m launcher 歌曲.mp3
 
 ## 许可
 
-ADTOF 与 DrumSep 的模型权重采用 CC BY-NC-SA 4.0，因此**整个工具仅限非商业使用**。BS-Roformer、Demucs、Beat This! 及 `drumscribe/vendor/` 中的代码为 MIT 许可。本仓库暂未附带自有代码的许可证文件。
+本仓库的自有代码采用 [MIT 许可证](LICENSE)。
+
+但程序运行时需要自行下载的 ADTOF 与 DrumSep 模型权重采用 CC BY-NC-SA 4.0，因此**按默认配置运行整个工具时仅限非商业使用**；需要商用请自行替换这两个模型。BS-Roformer、Demucs、Beat This! 及 `drumscribe/vendor/` 中的代码为 MIT 许可。第三方代码、依赖与数据集的许可与署名见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
